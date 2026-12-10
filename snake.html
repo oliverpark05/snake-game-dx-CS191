@@ -1,0 +1,2879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #f6efd8;
+    --navy: #1b1740;
+    --panel: #3a3f94;
+    --panel-hi: #5a60c8;
+    --panel-lo: #2b2f78;
+    --gold: #ffd54f;
+    --font: "Press Start 2P", ui-monospace, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { min-height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    padding: 18px 14px;
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 10px;
+    line-height: 1.8;
+    background-color: #14103a;
+    background-image:
+      linear-gradient(45deg, #1a1650 25%, transparent 25%, transparent 75%, #1a1650 75%),
+      linear-gradient(45deg, #1a1650 25%, transparent 25%, transparent 75%, #1a1650 75%);
+    background-size: 24px 24px;
+    background-position: 0 0, 12px 12px;
+  }
+  .card {
+    margin: auto;
+    width: min(96vw, 524px);
+    padding: 18px;
+    background: var(--panel);
+    border: 4px solid var(--navy);
+    box-shadow:
+      inset 0 0 0 4px var(--panel-hi),
+      inset 0 0 0 8px var(--panel-lo),
+      0 8px 0 #0c0a24;
+  }
+  .card.wide { width: min(96vw, 680px); }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    margin-bottom: 16px;
+    padding: 0 6px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-shadow: 3px 3px 0 #b8591f, 6px 6px 0 var(--navy);
+  }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .stat {
+    min-width: 64px;
+    padding: 6px 8px 6px;
+    text-align: center;
+    background: var(--navy);
+    border: 3px solid var(--ink);
+    box-shadow: 0 3px 0 #0c0a24;
+  }
+  .stat.p1 { border-color: #6c99ff; }
+  .stat.p2 { border-color: #ff6f66; }
+  .stat.p3 { border-color: #3ddc84; }
+  .stat.p4 { border-color: #ffd84a; }
+  .stat span { display: block; font-size: 8px; color: var(--gold); text-transform: uppercase; }
+  .stat b { display: block; font-size: 14px; font-weight: 400; }
+  .stat i { display: block; min-height: 10px; font-style: normal; font-size: 7px; line-height: 1.4; color: #8fd8ff; }
+  .boardbox { padding: 8px 0; }
+  .board {
+    position: relative;
+    margin: 0 auto;
+    line-height: 0;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 4px #7a4e26,
+      0 0 0 8px #3d2412,
+      0 8px 0 8px #0c0a24;
+  }
+  .board canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+  }
+  #fx { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px;
+    text-align: center;
+    line-height: 1.8;
+    overflow: hidden;
+    background: rgba(20, 16, 58, 0.86);
+  }
+  .overlay > * { position: relative; z-index: 1; }
+  .overlay h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--gold);
+    text-shadow: 3px 3px 0 #000;
+  }
+  .overlay p { margin: 0; font-size: 10px; max-width: 30em; white-space: pre-line; }
+  .overlay .record { color: #7dff8a; text-shadow: 2px 2px 0 #000; }
+  /* a more radiant winner screen: sunburst rays, a glow in the winner's color */
+  .overlay.win {
+    background: radial-gradient(circle at 50% 40%, rgba(255, 236, 150, 0.42), rgba(20, 16, 58, 0.9) 70%);
+  }
+  .overlay.win::before {
+    content: "";
+    position: absolute;
+    inset: -70%;
+    z-index: 0;
+    background: repeating-conic-gradient(rgba(255, 238, 160, 0.2) 0deg 8deg, transparent 8deg 16deg);
+    animation: spin 20s linear infinite;
+  }
+  .overlay.win h2 {
+    font-size: 20px;
+    color: var(--glow, #ffd54f);
+    text-shadow: 0 0 10px var(--glow, #ffd54f), 0 0 24px var(--glow, #ffd54f), 3px 3px 0 #000;
+    animation: glowpulse 1.2s ease-in-out infinite alternate;
+  }
+  .overlay.win p { text-shadow: 2px 2px 0 #000; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes glowpulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+  .toast, .clock {
+    position: absolute;
+    top: 10px;
+    z-index: 2;
+    padding: 6px 12px;
+    font-size: 9px;
+    line-height: 1.6;
+    white-space: nowrap;
+    background: var(--navy);
+    border: 3px solid var(--ink);
+    box-shadow: 0 3px 0 #0c0a24;
+  }
+  .toast { left: 50%; transform: translateX(-50%); }
+  .clock { left: 10px; padding: 4px 8px; }
+  .clock.low { color: #ff6f66; border-color: #ff6f66; animation: tagblink 0.5s steps(2) infinite; }
+  .tag {
+    position: absolute;
+    z-index: 2;
+    transform: translate(-50%, 0);
+    padding: 4px 7px;
+    font-size: 8px;
+    line-height: 1.5;
+    text-align: center;
+    white-space: nowrap;
+    background: var(--navy);
+    border: 3px solid currentColor;
+    box-shadow: 0 3px 0 #0c0a24;
+    animation: tagblink 0.5s steps(2) infinite;
+  }
+  .tag.up { transform: translate(-50%, -100%); }
+  .tag b { display: block; font-weight: 400; font-size: 9px; }
+  .tag::after { content: ""; position: absolute; left: 50%; margin-left: -5px; border: 5px solid transparent; }
+  .tag.down::after { top: -13px; border-bottom-color: currentColor; }
+  .tag.up::after { bottom: -13px; border-top-color: currentColor; }
+  @keyframes tagblink { 50% { opacity: 0.55; } }
+  .controls, .modes { display: flex; gap: 8px; margin-top: 14px; }
+  .modes { margin-top: 12px; }
+  .lbl { flex: 0 0 auto; align-self: center; padding-right: 2px; font-size: 9px; color: var(--gold); text-transform: uppercase; }
+  button {
+    flex: 1;
+    font: inherit;
+    font-size: 10px;
+    line-height: 1.4;
+    text-transform: uppercase;
+    padding: 12px 4px;
+    color: #1b1226;
+    background: #e8b84a;
+    border: 3px solid var(--navy);
+    box-shadow:
+      inset 3px 3px 0 #ffe08a,
+      inset -3px -3px 0 #b8861f,
+      0 4px 0 #0c0a24;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.1); }
+  button:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 3px 3px 0 #ffe08a, inset -3px -3px 0 #b8861f, 0 1px 0 #0c0a24; }
+  button.primary { background: #43b84f; box-shadow: inset 3px 3px 0 #8cf27a, inset -3px -3px 0 #27863a, 0 4px 0 #0c0a24; }
+  button.primary:active:not(:disabled) { box-shadow: inset 3px 3px 0 #8cf27a, inset -3px -3px 0 #27863a, 0 1px 0 #0c0a24; }
+  .modes button {
+    font-size: 9px;
+    padding: 10px 2px;
+    color: var(--ink);
+    background: #2b2f78;
+    box-shadow: inset 3px 3px 0 #4a50b0, inset -3px -3px 0 #1d2058, 0 4px 0 #0c0a24;
+  }
+  .modes button[aria-pressed="true"] {
+    color: #1b1226;
+    background: var(--gold);
+    box-shadow: inset 3px 3px 0 #fff0a8, inset -3px -3px 0 #c9a000, 0 4px 0 #0c0a24;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .help { margin: 16px 4px 2px; font-size: 8px; line-height: 2; text-align: left; color: #cfd2ff; white-space: pre-line; }
+  /* stats panel (shown inside the board overlay) */
+  .panel { width: 100%; max-width: 30em; max-height: 100%; overflow: auto; text-align: left; font-size: 9px; line-height: 1.9; }
+  .panel h3 { margin: 0 0 4px; font-size: 13px; font-weight: 400; text-align: center; color: var(--gold); text-shadow: 2px 2px 0 #000; }
+  .panel h4 { margin: 8px 0 2px; font-size: 9px; font-weight: 400; color: #8fd8ff; text-transform: uppercase; }
+  .panel .row { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted rgba(255, 255, 255, 0.25); }
+  .panel .row b { font-weight: 400; color: var(--gold); }
+  .panel .empty { text-align: center; color: #cfd2ff; }
+  .panel .btns { display: flex; gap: 8px; margin-top: 10px; }
+  .panel .btns button { padding: 8px 4px; font-size: 9px; }
+  .sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<main class="card" id="card">
+  <header>
+    <h1>SNAKE</h1>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="boardbox" id="boardbox">
+    <div class="board" id="boardWrap">
+      <canvas id="board" width="240" height="240" aria-label="Snake game board"></canvas>
+      <div id="overlay" class="overlay">
+        <h2 id="ovTitle">Snake</h2>
+        <p id="ovText">Press Start to play</p>
+        <div id="statsPanel" class="panel" hidden></div>
+      </div>
+      <div id="toast" class="toast" hidden></div>
+      <div id="clock" class="clock" hidden>5:00</div>
+      <canvas id="fx" width="240" height="240" aria-hidden="true"></canvas>
+    </div>
+  </div>
+
+  <div class="modes" role="group" aria-label="Number of players">
+    <button id="mode1" type="button" aria-pressed="true">1 Player</button>
+    <button id="mode2" type="button" aria-pressed="false">2 Players</button>
+    <button id="mode3" type="button" aria-pressed="false">3 Players</button>
+    <button id="mode4" type="button" aria-pressed="false">4 Players</button>
+  </div>
+  <div class="modes" id="typeRow" role="group" aria-label="Human or computer players" hidden>
+    <button id="type1" type="button" aria-pressed="false">P2 Human</button>
+    <button id="type2" type="button" aria-pressed="false">P3 Human</button>
+    <button id="type3" type="button" aria-pressed="false">P4 Human</button>
+  </div>
+  <div class="modes" id="levelRow" role="group" aria-label="Computer difficulty" hidden>
+    <span class="lbl">CPU level</span>
+    <button id="lvl1" type="button" aria-pressed="false">1</button>
+    <button id="lvl2" type="button" aria-pressed="false">2</button>
+    <button id="lvl3" type="button" aria-pressed="true">3</button>
+    <button id="lvl4" type="button" aria-pressed="false">4</button>
+    <button id="lvl5" type="button" aria-pressed="false">5</button>
+  </div>
+  <div class="modes">
+    <button id="puBtn" type="button" aria-pressed="true">Powerups: On</button>
+    <button id="soundBtn" type="button" aria-pressed="true">Sound: On</button>
+  </div>
+  <div class="controls">
+    <button id="startBtn" class="primary" type="button">Start</button>
+    <button id="pauseBtn" type="button" disabled>Pause</button>
+    <button id="menuBtn" type="button" disabled>Menu</button>
+    <button id="statsBtn" type="button">Stats</button>
+  </div>
+  <p class="help" id="help"></p>
+  <div id="status" class="sr" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- settings ---------- */
+
+  var TICK_MS = 115;                   // time a normal snake takes to cross one cell
+  var SUBSTEPS = 3;                    // the game clock runs in thirds of a cell...
+  var SUB_MS = TICK_MS / SUBSTEPS;     // ...so a 1.5x snake moves every 2 steps instead of 3
+  var TREAT_POINTS = 3;
+  var TREAT_GROWTH = 3;                // segments a treat adds
+  var KILL_AWARD = 10;                 // points for the snake that someone bumped into
+  var MATCH_MS = 5 * 60 * 1000;        // multiplayer time limit
+  var MAX_QUEUED_TURNS = 3;            // buffered turns make quick corners forgiving
+  var INTRO_MS = 1300;                 // controls flash before a multiplayer game
+  var SWAP_HOLD_MS = 900;              // the game holds still while a portal swap plays
+  var FINALE_MS = 1500;                // slow-motion zoom on the last kill
+  var FINALE_TOTAL = 1900;             // ...including zooming back out
+
+  var FREEZE_MS = 6000;                // snowflake
+  var FREEZE_RADIUS = 14;              // cells; only snakes this close to the snowflake freeze
+  var BOOST_MS = 6000;                 // wing
+  var BOOST_FACTOR_PERIOD = 2;         // 3 steps -> 2 steps = 1.5x speed
+  var ROBOT_MS = 8000;                 // robot snake lifetime
+  var ROBOT_LEN_FACTOR = 0.75;         // robot length compared to the snake that summoned it
+  var FIRE_FALL_MS = 650;              // fireball flight time
+  var FIRE_LIFE = [8000, 11000];       // each fire burns for a random time in this range
+  var FIRE_SAFE_AHEAD = 3;             // fire never lands this many cells in front of a snake's head
+  var POWERUP_LIFE_MS = 12000;         // how long an unclaimed powerup stays
+  var POWERUP_FIRST = [7000, 12000];   // first appearance after start
+  var POWERUP_GAP = [10000, 16000];    // gap before the next one
+  var DOUBLE_CHANCE = { 3: 0.35, 4: 0.42 };   // chance two powerups appear together
+
+  var SETTINGS_KEY = "snake-settings-v1";      // everything you choose in the menu
+  var STATS_KEY = "snake-stats-v1";            // saved records
+
+  // The game is drawn on a tiny canvas (12 pixels per cell) and scaled up,
+  // which is what gives it the chunky 16-bit pixel look.
+  var CELL = 12;
+  var MODES = {
+    1: { grid: 20 },
+    2: { grid: 29 },
+    3: { grid: 31 },     // the arena grows only a little for each extra player
+    4: { grid: 33 }
+  };
+
+  // computer players, level 1 (easy) to 5 (hard). Slip-ups are random but never straight into danger.
+  var AI_LEVELS = [
+    { mistake: 0.12,  focus: 0.40, depth: 6,   notice: 0.5,  headOn: false, bfs: false, powerups: false },
+    { mistake: 0.065, focus: 0.60, depth: 12,  notice: 0.75, headOn: false, bfs: false, powerups: false },
+    { mistake: 0.03,  focus: 0.78, depth: 30,  notice: 1,    headOn: true,  bfs: true,  powerups: true },
+    { mistake: 0.012, focus: 0.88, depth: 70,  notice: 1,    headOn: true,  bfs: true,  powerups: true },
+    { mistake: 0.005, focus: 0.93, depth: 160, notice: 1,    headOn: true,  bfs: true,  powerups: true }
+  ];
+  // robot snakes play about like a level 2.5 computer player
+  var ROBOT_AI = { mistake: 0.035, focus: 0.75, depth: 21, notice: 0.875 };
+
+  /* ---------- palette and pixel art ---------- */
+
+  // player 1 blue, 2 red, 3 green, 4 yellow
+  var PAL_LIST = [
+    { o: "#0f1f4a", b: "#4b7dff", b2: "#416ee0", l: "#a8c8ff", s: "#2b4fb8", hb: "#6c99ff" },
+    { o: "#4a0f14", b: "#e8504a", b2: "#d3453f", l: "#ffb0a8", s: "#a82a2a", hb: "#ff6f66" },
+    { o: "#06240f", b: "#1e9650", b2: "#188544", l: "#7de8a0", s: "#0f5a2f", hb: "#2fb865" },
+    { o: "#4a3a0a", b: "#f5c518", b2: "#e0b310", l: "#fff0a0", s: "#b88a00", hb: "#ffd84a" }
+  ];
+  var ICE = { b: "#bfe9ff", b2: "#a6d8f5", l: "#ffffff", s: "#7fb8dd", hb: "#d9f4ff" };
+  var ROBOT_PAL = { o: "#232a33", b: "#9aa7b4", b2: "#8794a1", l: "#e8eef5", s: "#5d6b78", hb: "#b9c4cf" };
+
+  var INK = {
+    k: "#1b1226", r: "#e53935", R: "#9a1b1b", w: "#ffffff",
+    g: "#4caf50", G: "#2e7d32", y: "#ffd54f", Y: "#e0a800",
+    o: "#ff9800", O: "#c26a00", b: "#8d5a2b", B: "#5a3418",
+    p: "#f48fb1", P: "#9c4dcc", c: "#fff3d6", t: "#e8b86a", T: "#b9823a",
+    S: "#aeb9c6", D: "#5d6b78", C: "#4fe3ff", i: "#8fd8ff"
+  };
+
+  // ART START (simple 10 x 10 pixel sprites)
+  var FOOD_ART = [
+    [ // apple
+      "....kg....",
+      "..kkkkkk..",
+      ".krrrrrrk.",
+      "krrwrrrrrk",
+      "krrrrrrrrk",
+      "krrrrrrrrk",
+      "krrrrrrrrk",
+      ".krrrrrrk.",
+      "..kkkkkk..",
+      ".........."
+    ],
+    [ // orange
+      "....gg....",
+      "..kkkkkk..",
+      ".koooooook",
+      "koowoooook",
+      "kooooooook",
+      "kooooooook",
+      "kooooooook",
+      ".koooooook",
+      "..kkkkkk..",
+      ".........."
+    ],
+    [ // strawberry
+      "...gggg...",
+      ".kkkkkkkk.",
+      "krrrrrrrrk",
+      "krrwrrrrrk",
+      ".krrrrrrk.",
+      ".krrrrrrk.",
+      "..krrrrk..",
+      "...krrk...",
+      "....kk....",
+      ".........."
+    ],
+    [ // cookie
+      "..........",
+      "..kkkkkk..",
+      ".kttttttk.",
+      "kttBtttttk",
+      "kttttttttk",
+      "ktttttBttk",
+      "kttttttttk",
+      ".kttBtttk.",
+      "..kkkkkk..",
+      ".........."
+    ],
+    [ // donut
+      "..........",
+      "..kkkkkk..",
+      ".kppppppk.",
+      "kppkkkkppk",
+      "kpk....kpk",
+      "kpk....kpk",
+      "kppkkkkppk",
+      ".kppppppk.",
+      "..kkkkkk..",
+      ".........."
+    ],
+    [ // pizza
+      "kkkkkkkkkk",
+      "kttttttttk",
+      ".kyyyyyyk.",
+      ".kyrryyyk.",
+      "..kyyyyk..",
+      "..kyyryk..",
+      "...kyyk...",
+      "...kyyk...",
+      "....kk....",
+      ".........."
+    ],
+    [ // burger
+      "..........",
+      "..kkkkkk..",
+      ".kttttttk.",
+      "kttttttttk",
+      "kggggggggk",
+      "kbbbbbbbbk",
+      "kttttttttk",
+      ".kttttttk.",
+      "..kkkkkk..",
+      ".........."
+    ]
+  ];
+  var TREAT_ART = [
+    [ // cake
+      "..........",
+      "....rr....",
+      "...krrk...",
+      ".kkkkkkkk.",
+      "kppppppppk",
+      "kcccccccck",
+      "kttttttttk",
+      "kttttttttk",
+      ".kkkkkkkk.",
+      ".........."
+    ],
+    [ // ice cream
+      "...kppk...",
+      "..kppppk..",
+      ".kppppppk.",
+      ".kkkkkkkk.",
+      "..kttttk..",
+      "..kttttk..",
+      "...kttk...",
+      "...kttk...",
+      "....kk....",
+      ".........."
+    ],
+    [ // cupcake
+      "..........",
+      "...kppk...",
+      "..kppppk..",
+      ".kppppppk.",
+      "kkkkkkkkkk",
+      "kPPPPPPPPk",
+      ".kPPPPPPk.",
+      "..kPPPPk..",
+      "...kkkk...",
+      ".........."
+    ]
+  ];
+  // animated powerup icons: each one is a few frames that play in a loop
+  var POWER_ART = {
+    snow: [
+      [ // snowflake plus
+        "....ii....",
+        ".i..ii..i.",
+        "..i.ii.i..",
+        "...iiii...",
+        "iiiiwwiiii",
+        "iiiiwwiiii",
+        "...iiii...",
+        "..i.ii.i..",
+        ".i..ii..i.",
+        "....ii...."
+      ],
+      [ // snowflake cross
+        "i........i",
+        ".i..ii..i.",
+        "..i.ii.i..",
+        "...iwwi...",
+        "....ww....",
+        "....ww....",
+        "...iwwi...",
+        "..i.ii.i..",
+        ".i..ii..i.",
+        "i........i"
+      ]
+    ],
+    robot: [
+      [ // robot lit
+        "....r.....",
+        "....k.....",
+        ".kkkkkkkk.",
+        "kSSSSSSSSk",
+        "kSCCSSCCSk",
+        "kSCCSSCCSk",
+        "kSSSSSSSSk",
+        "kSDDDDDDSk",
+        ".kkkkkkkk.",
+        ".........."
+      ],
+      [ // robot dim
+        "....D.....",
+        "....k.....",
+        ".kkkkkkkk.",
+        "kSSSSSSSSk",
+        "kSDDSSDDSk",
+        "kSDDSSDDSk",
+        "kSSSSSSSSk",
+        "kSDDDDDDSk",
+        ".kkkkkkkk.",
+        ".........."
+      ]
+    ],
+    wing: [
+      [ // wing up
+        ".......kk.",
+        "......kwwk",
+        ".....kwwwk",
+        "....kwwik.",
+        "...kwwiwk.",
+        "..kwwiwk..",
+        ".kwwkwwk..",
+        "kwwkkwwk..",
+        "kkk.kkk...",
+        ".........."
+      ],
+      [ // wing level
+        "..........",
+        "..........",
+        ".....kkkk.",
+        "..kkkwwwwk",
+        ".kwwwwiwwk",
+        "kwwkwwwwk.",
+        "kwwkkwwk..",
+        "kkk.kkk...",
+        "..........",
+        ".........."
+      ],
+      [ // wing down
+        "..........",
+        "kkk.kkk...",
+        "kwwkkwwk..",
+        ".kwwkwwk..",
+        "..kwwiwk..",
+        "...kwwiwk.",
+        "....kwwik.",
+        ".....kwwwk",
+        "......kwwk",
+        ".......kk."
+      ]
+    ],
+    fire: [
+      [ // flame a
+        "....k.....",
+        "...kok....",
+        "..korok...",
+        "..korork..",
+        ".koroyork.",
+        ".kroyyork.",
+        ".kroyyork.",
+        "..kroyrk..",
+        "...kkkk...",
+        ".........."
+      ],
+      [ // flame b
+        ".....k....",
+        "....kok...",
+        "...korok..",
+        "..korork..",
+        ".koroyork.",
+        ".kroyyork.",
+        ".kroyyork.",
+        "..kroyrk..",
+        "...kkkk...",
+        ".........."
+      ],
+      [ // flame c
+        "...k......",
+        "..kok.....",
+        "..korok...",
+        "..korork..",
+        ".koroyork.",
+        ".kroyyork.",
+        ".kroyyork.",
+        "..kroyrk..",
+        "...kkkk...",
+        ".........."
+      ]
+    ]
+  };
+  // ART END
+  var WING_SEQ = [0, 1, 2, 1];
+
+  function buildSprite(rows, map) {
+    var c = document.createElement("canvas");
+    c.width = 10;
+    c.height = 10;
+    var g = c.getContext("2d");
+    rows.forEach(function (row, y) {
+      for (var x = 0; x < row.length; x++) {
+        if (row[x] !== ".") {
+          g.fillStyle = (map && map[row[x]]) || INK[row[x]];
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+    });
+    return c;
+  }
+
+  // a white copy of a sprite, drawn behind it to make an outline that pops on the dark wood
+  function silhouette(sprite) {
+    var c = document.createElement("canvas");
+    c.width = 10;
+    c.height = 10;
+    var g = c.getContext("2d");
+    g.drawImage(sprite, 0, 0);
+    g.globalCompositeOperation = "source-in";
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, 10, 10);
+    return c;
+  }
+
+  var FOOD_SPRITES = FOOD_ART.map(function (r) { return buildSprite(r); });
+  var FOOD_OUTLINES = FOOD_SPRITES.map(silhouette);
+  var TREAT_SPRITES = TREAT_ART.map(function (r) { return buildSprite(r); });
+  var TREAT_OUTLINES = TREAT_SPRITES.map(silhouette);
+  var POWER_SPRITES = {};
+  Object.keys(POWER_ART).forEach(function (k) { POWER_SPRITES[k] = POWER_ART[k].map(function (r) { return buildSprite(r); }); });
+  // fires are drawn in the color of the snake that summoned them
+  var FIRE_SPRITES = PAL_LIST.map(function (pal) {
+    return POWER_ART.fire.map(function (r) { return buildSprite(r, { k: pal.o, r: pal.b, o: pal.hb, y: pal.l }); });
+  });
+  var POWER_COLORS = { snow: "#8fd8ff", robot: "#c77dff", wing: "#7bffb0", fire: "#ff8a3d", treat: "#ffd54f", portal: "#ff6bff" };
+
+  // tiny 3 x 5 pixel font for floating "+3"
+  var GLYPHS = {
+    "+": ["...", ".#.", "###", ".#.", "..."],
+    "3": ["###", "..#", "###", "..#", "###"]
+  };
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // wooden chess board: pale maple squares and dark walnut squares, painted once per mode
+  function buildBackground() {
+    var W = GRID * CELL;
+    var c = document.createElement("canvas");
+    c.width = c.height = W;
+    var g = c.getContext("2d");
+    var rnd = mulberry32(GRID * 977 + 5);
+    var x, y, n, k, light, gx, gy, len;
+    for (y = 0; y < GRID; y++) {
+      for (x = 0; x < GRID; x++) {
+        light = (x + y) % 2 === 0;
+        g.fillStyle = light ? "#edd4a4" : "#a56d3b";
+        g.fillRect(x * CELL, y * CELL, CELL, CELL);
+        for (k = 0; k < 3; k++) {                         // wood grain streaks
+          gx = x * CELL + Math.floor(rnd() * 5);
+          gy = y * CELL + 1 + Math.floor(rnd() * 10);
+          len = 4 + Math.floor(rnd() * 6);
+          g.fillStyle = rnd() < 0.5 ? (light ? "#dcc088" : "#8e5a2d") : (light ? "#f6e5bf" : "#b98150");
+          g.fillRect(gx, gy, len, 1);
+        }
+        n = rnd();
+        if (n < 0.07) {                                   // an occasional knot
+          gx = x * CELL + 3 + Math.floor(rnd() * 5);
+          gy = y * CELL + 3 + Math.floor(rnd() * 5);
+          g.fillStyle = light ? "#c9a468" : "#7d4d24";
+          g.fillRect(gx, gy, 2, 2);
+        }
+        g.fillStyle = "rgba(255,255,255,0.18)";           // soft bevel on every square
+        g.fillRect(x * CELL, y * CELL, CELL, 1);
+        g.fillRect(x * CELL, y * CELL, 1, CELL);
+        g.fillStyle = "rgba(0,0,0,0.16)";
+        g.fillRect(x * CELL, y * CELL + CELL - 1, CELL, 1);
+        g.fillRect(x * CELL + CELL - 1, y * CELL, 1, CELL);
+      }
+    }
+    return c;
+  }
+
+  /* ---------- sound: every effect is generated with the Web Audio API, so no audio files are needed ---------- */
+
+  var Sound = (function () {
+    var ac = null, master = null, enabled = true, last = {};
+    var VOL = 0.22;
+    var N = { G3: 196, C4: 261.63, E4: 329.63, G4: 392, A4: 440, C5: 523.25, E5: 659.25, G5: 783.99, C6: 1046.5, E6: 1318.5, G6: 1568, C7: 2093 };
+
+    // Browsers only allow audio after a click or key press, so this is called from those events.
+    function unlock() {
+      var AC;
+      if (!ac) {
+        AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ac = new AC();
+        master = ac.createGain();                  // one master volume that every sound passes through
+        master.gain.value = enabled ? VOL : 0;
+        master.connect(ac.destination);
+      }
+      if (ac.state === "suspended") ac.resume();
+    }
+
+    // true when this sound is allowed to play right now (not muted, and not repeated too quickly)
+    function ready(name, gap) {
+      var t;
+      if (!enabled || !ac) return false;
+      t = ac.currentTime;
+      if (last[name] !== undefined && t - last[name] < gap) return false;
+      last[name] = t;
+      return true;
+    }
+
+    // One note: an oscillator makes the tone, a gain node shapes its loudness over time (an "envelope").
+    function tone(freq, dur, type, vol, delay, slideTo) {
+      var t0 = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || "square";
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.008);     // a quick fade-in avoids a click
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);           // then a smooth fade-out
+      o.connect(g);
+      g.connect(master);
+      o.start(t0);
+      o.stop(t0 + dur + 0.02);
+    }
+
+    // A burst of filtered static, used for explosions, whooshes and thuds.
+    function noise(dur, vol, delay, from, to) {
+      var t0 = ac.currentTime + (delay || 0), len = Math.max(1, Math.floor(ac.sampleRate * dur)), i;
+      var buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      for (i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      src.buffer = buf;
+      f.type = "lowpass";                                              // the filter sweeps from "bright" to "muffled"
+      f.frequency.setValueAtTime(from || 2000, t0);
+      if (to) f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f);
+      f.connect(g);
+      g.connect(master);
+      src.start(t0);
+      src.stop(t0 + dur + 0.02);
+    }
+
+    function arp(notes, step, type, vol) {
+      notes.forEach(function (n, i) { tone(n, step * 1.6, type, vol, i * step); });
+    }
+
+    return {
+      unlock: unlock,
+      setEnabled: function (on) {
+        enabled = on;
+        if (master) master.gain.value = on ? VOL : 0;                  // silences anything already playing
+      },
+      click: function () { if (ready("click", 0.03)) tone(880, 0.04, "square", 0.12); },
+      ready: function () {
+        if (!ready("ready", 0.2)) return;
+        tone(N.G4, 0.1, "triangle", 0.25);
+        tone(N.C5, 0.14, "triangle", 0.25, 0.12);
+      },
+      go: function () {
+        if (!ready("go", 0.2)) return;
+        tone(N.C5, 0.08, "square", 0.2);
+        tone(N.G5, 0.18, "square", 0.2, 0.09);
+      },
+      pause: function (paused) {
+        if (!ready("pause", 0.1)) return;
+        tone(paused ? N.G5 : N.C5, 0.07, "square", 0.18);
+        tone(paused ? N.C5 : N.G5, 0.1, "square", 0.18, 0.08);
+      },
+      // each player's eating sound sits at a slightly different pitch, so you can hear whose snake ate
+      eat: function (idx) {
+        var k = [1, 1.122, 1.26, 1.414][idx || 0] || 1;
+        if (!ready("eat" + (idx || 0), 0.045)) return;
+        tone(620 * k, 0.07, "square", 0.16, 0, 1000 * k);
+      },
+      die: function () {
+        if (!ready("die", 0.08)) return;
+        noise(0.35, 0.35, 0, 3000, 200);
+        tone(420, 0.45, "square", 0.22, 0, 70);
+      },
+      pop: function () {
+        if (!ready("pop", 0.05)) return;
+        noise(0.18, 0.28, 0, 2500, 300);
+        tone(300, 0.15, "square", 0.15, 0, 90);
+      },
+      points: function () {
+        if (!ready("points", 0.1)) return;
+        tone(988, 0.07, "square", 0.16);
+        tone(1319, 0.14, "square", 0.16, 0.07);
+      },
+      treat: function () { if (ready("treat", 0.1)) arp([N.C6, N.E6, N.G6, N.C7], 0.06, "triangle", 0.22); },
+      snow: function () {
+        if (!ready("snow", 0.2)) return;
+        [2637, 2093, 1760, 2349, 1568].forEach(function (f, i) { tone(f, 0.28, "sine", 0.14, i * 0.07); });
+        noise(0.5, 0.12, 0, 8000, 2000);
+      },
+      wing: function () {
+        if (!ready("wing", 0.2)) return;
+        noise(0.4, 0.22, 0, 500, 3500);
+        tone(500, 0.08, "triangle", 0.2, 0, 700);
+        tone(560, 0.08, "triangle", 0.2, 0.12, 780);
+        tone(620, 0.1, "triangle", 0.2, 0.24, 900);
+      },
+      robot: function () {
+        if (!ready("robot", 0.2)) return;
+        tone(220, 0.09, "square", 0.2);
+        tone(330, 0.09, "square", 0.2, 0.11);
+        tone(247, 0.09, "square", 0.2, 0.22);
+        tone(494, 0.16, "square", 0.2, 0.33);
+      },
+      fireCall: function () {
+        if (!ready("fireCall", 0.2)) return;
+        noise(0.55, 0.3, 0, 900, 120);
+        tone(130, 0.5, "sawtooth", 0.18, 0, 60);
+      },
+      portal: function () {
+        if (!ready("portal", 0.3)) return;
+        tone(300, 0.4, "sine", 0.2, 0, 1400);
+        tone(1400, 0.4, "sine", 0.2, 0.4, 300);
+        tone(307, 0.4, "sine", 0.1, 0, 1414);                         // a second, slightly detuned sweep gives it a shimmer
+        tone(1414, 0.4, "sine", 0.1, 0.4, 307);
+      },
+      whistle: function (sec) { if (ready("whistle", 0.08)) tone(1500, sec, "sine", 0.09, 0, 450); },
+      thud: function () {
+        if (!ready("thud", 0.05)) return;
+        noise(0.2, 0.4, 0, 500, 60);
+        tone(110, 0.18, "triangle", 0.3, 0, 45);
+      },
+      tick: function (sec) { if (ready("tick", 0.3)) tone(sec <= 3 ? 1500 : 1000, 0.04, "square", 0.18); },
+      buzzer: function () { if (ready("buzzer", 0.5)) tone(200, 0.5, "sawtooth", 0.22, 0, 170); },
+      finale: function () {                                            // lasts as long as the slow-motion zoom
+        if (!ready("finale", 0.5)) return;
+        noise(1.4, 0.25, 0, 3000, 80);
+        tone(520, 1.5, "sawtooth", 0.2, 0, 50);
+        tone(260, 1.5, "square", 0.12, 0, 35);
+      },
+      win: function () {
+        if (!ready("win", 0.5)) return;
+        arp([N.C5, N.E5, N.G5, N.C6, N.E6], 0.1, "square", 0.2);
+        tone(N.C6, 0.6, "triangle", 0.22, 0.5);
+        tone(N.E6, 0.6, "triangle", 0.18, 0.5);
+        tone(N.G6, 0.6, "triangle", 0.16, 0.5);
+      },
+      lose: function () { if (ready("lose", 0.5)) arp([N.G4, N.E4, N.C4, N.G3], 0.16, "triangle", 0.25); },
+      tie: function () {
+        if (!ready("tie", 0.5)) return;
+        tone(N.E5, 0.2, "square", 0.18);
+        tone(N.E5, 0.3, "square", 0.18, 0.25);
+      }
+    };
+  })();
+
+  /* ---------- elements and state ---------- */
+
+  var card = document.getElementById("card");
+  var boardBox = document.getElementById("boardbox");
+  var boardWrap = document.getElementById("boardWrap");
+  var canvas = document.getElementById("board");
+  var ctx = canvas.getContext("2d");
+  var fxCanvas = document.getElementById("fx");
+  var fx = fxCanvas.getContext("2d");
+  var statsEl = document.getElementById("stats");
+  var statusEl = document.getElementById("status");
+  var helpEl = document.getElementById("help");
+  var startBtn = document.getElementById("startBtn");
+  var pauseBtn = document.getElementById("pauseBtn");
+  var menuBtn = document.getElementById("menuBtn");
+  var puBtn = document.getElementById("puBtn");
+  var statsBtn = document.getElementById("statsBtn");
+  var statsPanel = document.getElementById("statsPanel");
+  var soundBtn = document.getElementById("soundBtn");
+  var modeBtns = [1, 2, 3, 4].map(function (n) { return document.getElementById("mode" + n); });
+  var typeRow = document.getElementById("typeRow");
+  var typeBtns = [1, 2, 3].map(function (n) { return document.getElementById("type" + n); });
+  var levelRow = document.getElementById("levelRow");
+  var lvlBtns = [1, 2, 3, 4, 5].map(function (n) { return document.getElementById("lvl" + n); });
+  var overlay = document.getElementById("overlay");
+  var ovTitle = document.getElementById("ovTitle");
+  var ovText = document.getElementById("ovText");
+  var toastEl = document.getElementById("toast");
+  var clockEl = document.getElementById("clock");
+
+  var mode = 1, GRID = 20, bg = null, chips = [];
+  var state = "idle";           // idle | intro | running | paused | over
+  var players = [], robots = [], foods = [], pus = [], fires = [], fireballs = [], puNext = 0, particles = [];
+  var puOn = true;
+  var soundOn = true;
+  var stats = null, statsOpen = false, lastOverlay = { title: "Snake", text: "", record: false, glow: null };
+  var cpuSlots = [false, false, false, false];   // by player index; player 1 is always human
+  var cpuLevel = 3;
+  var high = 0, newRecord = false, pending = null, finale = null, glowUntil = 0;
+  var acc = 0, lastFrame = 0, toastTimer = null, matchMs = MATCH_MS, lastClockSec = -1;
+  var introMs = 0, introTags = [], holdMs = 0, swapFx = null;
+
+  // scratch space for the computer players
+  var seenArr, seenStamp = 0, floodQ, distArr, distQ;
+  var DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+
+  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function rand(range) { return range[0] + Math.random() * (range[1] - range[0]); }
+  function copyCells(s) { return s.map(function (c) { return { x: c.x, y: c.y }; }); }
+  function isAlive(p) { return p.alive; }
+  function norm(v) { return ((v % GRID) + GRID) % GRID; }
+  function tag(p) { return (p.cpu ? "CPU" : "P") + (p.idx + 1); }
+  function fullName(p) { return (p.cpu ? "CPU " : "Player ") + (p.idx + 1); }
+  function busy() { return state === "running" || state === "paused" || state === "intro"; }
+
+  /* ---------- saved settings and records (localStorage) ---------- */
+
+  // Anything read back from storage is checked before it is used: it could be missing,
+  // from an older version of the game, or even edited by hand.
+  function num(v) { return typeof v === "number" && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+  function readKey(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function loadSettings() {
+    var s = { mode: 1, cpu: [false, false, false, false], level: 3, powerups: true, sound: true };
+    var raw = readKey(SETTINGS_KEY), j, i, old;
+    if (raw) {
+      try { j = JSON.parse(raw); } catch (e) { j = null; }
+      if (j && typeof j === "object") {
+        if (j.mode >= 1 && j.mode <= 4) s.mode = Math.floor(j.mode);
+        if (Array.isArray(j.cpu)) for (i = 1; i < 4; i++) s.cpu[i] = j.cpu[i] === true;
+        if (j.level >= 1 && j.level <= 5) s.level = Math.floor(j.level);
+        if (typeof j.powerups === "boolean") s.powerups = j.powerups;
+        if (typeof j.sound === "boolean") s.sound = j.sound;
+      }
+    } else {                                   // first visit since the update: reuse the older separate values
+      old = parseInt(readKey("snake-cpu-level"), 10);
+      if (old >= 1 && old <= 5) s.level = old;
+      if (readKey("snake-powerups") === "off") s.powerups = false;
+      if (readKey("snake-sound") === "off") s.sound = false;
+    }
+    return s;
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ mode: mode, cpu: cpuSlots, level: cpuLevel, powerups: puOn, sound: soundOn }));
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  function defaultStats() {
+    return {
+      v: 1,
+      solo: { games: 0, best: 0, total: 0, longest: 0 },
+      multi: { "2": { games: 0, ties: 0 }, "3": { games: 0, ties: 0 }, "4": { games: 0, ties: 0 } },
+      wins: {},                                // by seat, like P1 or CPU2
+      top: { score: 0, who: "" }
+    };
+  }
+
+  function loadStats() {
+    var s = defaultStats(), raw = readKey(STATS_KEY), j = null, k, n;
+    if (raw) { try { j = JSON.parse(raw); } catch (e) { j = null; } }
+    if (j && typeof j === "object") {
+      if (j.solo) {
+        s.solo.games = num(j.solo.games); s.solo.best = num(j.solo.best);
+        s.solo.total = num(j.solo.total); s.solo.longest = num(j.solo.longest);
+      }
+      if (j.multi) {
+        for (n = 2; n <= 4; n++) {
+          if (j.multi[n]) { s.multi[n].games = num(j.multi[n].games); s.multi[n].ties = num(j.multi[n].ties); }
+        }
+      }
+      if (j.wins && typeof j.wins === "object") {
+        for (k in j.wins) {
+          if (/^(P|CPU)[1-4]$/.test(k)) s.wins[k] = num(j.wins[k]);
+        }
+      }
+      if (j.top && typeof j.top === "object") {
+        s.top.score = num(j.top.score);
+        s.top.who = /^(P|CPU)[1-4]$/.test(j.top.who) ? j.top.who : "";
+      }
+    } else {
+      s.solo.best = num(parseInt(readKey("snake-high-score"), 10));      // the single value older versions saved
+    }
+    return s;
+  }
+
+  function saveStats() {
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (e) { /* storage unavailable */ }
+  }
+
+  function say(msg) { statusEl.textContent = msg; }
+
+  /* ---------- setup ---------- */
+
+  function makePlayer(idx, x, y, dx, dy) {
+    var s = [], i;
+    for (i = 0; i < 3; i++) s.push({ x: norm(x - dx * i), y: norm(y - dy * i) });
+    return {
+      kind: "player", idx: idx, pal: PAL_LIST[idx], cpu: idx > 0 && cpuSlots[idx],
+      snake: s, prev: copyCells(s),
+      dir: { x: dx, y: dy }, queue: [],
+      score: 0, collected: 0, grow: 0, alive: true, killer: -1, maxLen: 3,
+      period: SUBSTEPS, cd: SUBSTEPS, since: 0, span: SUBSTEPS,
+      frozenMs: 0, freezeTotal: FREEZE_MS, boostMs: 0, fa: 0, moving: false
+    };
+  }
+
+  function layout(n) {
+    var mid = Math.floor(GRID / 2);
+    if (n === 1) return [makePlayer(0, mid, mid, 1, 0)];
+    var a = Math.round(GRID * 0.27), b = GRID - 1 - a;
+    var spots = [[a, a, 1, 0], [b, b, -1, 0], [b, a, 0, 1], [a, b, 0, -1]];
+    return spots.slice(0, n).map(function (s, i) { return makePlayer(i, s[0], s[1], s[2], s[3]); });
+  }
+
+  function spawnFood() {
+    var c = randomFreeCell();
+    return c ? { x: c.x, y: c.y, i: Math.floor(Math.random() * FOOD_SPRITES.length) } : null;
+  }
+
+  function clearTags() {
+    introTags.forEach(function (t) { t.remove(); });
+    introTags = [];
+  }
+
+  function setZoom(z, ox, oy) {
+    var tf = z > 1.001 ? "scale(" + z.toFixed(3) + ")" : "";
+    canvas.style.transformOrigin = ox + "% " + oy + "%";
+    fxCanvas.style.transformOrigin = ox + "% " + oy + "%";
+    canvas.style.transform = tf;
+    fxCanvas.style.transform = tf;
+  }
+
+  function reset() {
+    var i, f;
+    clearTags();
+    players = layout(mode);
+    robots = [];
+    pus = [];
+    fires = [];
+    fireballs = [];
+    puNext = rand(POWERUP_FIRST);
+    foods = [];
+    for (i = 0; i < mode; i++) {
+      f = spawnFood();
+      if (f) foods.push(f);
+    }
+    particles = [];
+    pending = null;
+    finale = null;
+    glowUntil = 0;
+    setZoom(1, 50, 50);
+    newRecord = false;
+    acc = 0;
+    introMs = 0;
+    holdMs = 0;
+    swapFx = null;
+    matchMs = MATCH_MS;
+    lastClockSec = -1;
+    updateClock();
+    toastEl.hidden = true;
+    updateScore();
+  }
+
+  // scale the pixel canvas up; whole-number scales stay perfectly crisp
+  function fit() {
+    var W = GRID * CELL;
+    var avail = +boardBox.clientWidth - 16 || W * 2;
+    var s = avail / W;
+    if (s >= 2) s = Math.floor(s);
+    boardWrap.style.width = Math.floor(W * s) + "px";
+  }
+
+  function makeChip(label, cls) {
+    var el = document.createElement("div");
+    var sp = document.createElement("span");
+    var b = document.createElement("b");
+    var st = document.createElement("i");
+    el.className = "stat " + cls;
+    sp.textContent = label;
+    b.textContent = "0";
+    st.textContent = "";
+    el.appendChild(sp);
+    el.appendChild(b);
+    el.appendChild(st);
+    statsEl.appendChild(el);
+    return { val: b, st: st, lastVal: "", lastSt: "" };
+  }
+
+  function buildStats() {
+    var i;
+    statsEl.textContent = "";
+    chips = [];
+    if (mode === 1) {
+      chips.push(makeChip("Score", ""));
+      chips.push(makeChip("Best", ""));
+    } else {
+      for (i = 0; i < mode; i++) chips.push(makeChip((i > 0 && cpuSlots[i] ? "CPU" : "P") + (i + 1), "p" + (i + 1)));
+    }
+  }
+
+  function anyCpu() {
+    var i;
+    for (i = 1; i < mode; i++) if (cpuSlots[i]) return true;
+    return false;
+  }
+
+  function updateMenu() {
+    var i;
+    typeRow.hidden = mode === 1;
+    for (i = 0; i < 3; i++) {
+      typeBtns[i].hidden = i + 1 >= mode;
+      typeBtns[i].textContent = "P" + (i + 2) + (cpuSlots[i + 1] ? " CPU" : " Human");
+      typeBtns[i].setAttribute("aria-pressed", cpuSlots[i + 1] ? "true" : "false");
+    }
+    levelRow.hidden = !anyCpu();
+    lvlBtns.forEach(function (b, k) { b.setAttribute("aria-pressed", k + 1 === cpuLevel ? "true" : "false"); });
+  }
+
+  var KEY_HINTS = ["P1 W A S D", "P2 arrows", "P3 I J K L", "P4 T F G H"];
+  var KEY_SHORT = ["W A S D", "ARROWS", "I J K L", "T F G H"];
+  function keyHints() {
+    var out = [], i;
+    for (i = 0; i < mode; i++) if (!(i > 0 && cpuSlots[i])) out.push(KEY_HINTS[i]);
+    return out.join("   ");
+  }
+
+  function updateHelp() {
+    var lines = [];
+    if (mode === 1) {
+      lines.push("Steer with W A S D or the arrow keys. Space pauses.");
+    } else {
+      lines.push(keyHints() + ". Space pauses.");
+      lines.push("Last snake standing wins. Bumping into another snake gives that snake 10 points. A 5:00 timer ends the match: most points wins." + (anyCpu() ? " CPU level " + cpuLevel + "." : ""));
+    }
+    if (puOn) {
+      lines.push("ITEMS (touch with your head):");
+      if (mode === 1) {
+        lines.push("Wing: 1.5x speed for 6s.   Treat: +3 points and 3 segments.");
+      } else {
+        lines.push("Snowflake: freezes snakes near you for 6s.");
+        lines.push("Robot: summons a robot snake that blocks the score leader. It never hurts you.");
+        lines.push("Wing: 1.5x speed for 6s.   Portal: swap places with a random snake.");
+        lines.push("Fireballs: fire in your color falls on random squares and burns other snakes for about 10s.");
+        lines.push("Treat: +3 points and 3 segments.");
+      }
+    }
+    helpEl.textContent = lines.join("\n");
+  }
+
+  function idleText() {
+    if (mode === 1) return "Press Start to play";
+    return "Press Start. " + keyHints();
+  }
+
+  function refreshSetup() {
+    buildStats();
+    updateMenu();
+    updateHelp();
+    reset();
+    showOverlay("Snake", idleText(), false);
+    setUi();
+  }
+
+  function setMode(n) {
+    if (busy()) return;
+    mode = n;
+    GRID = MODES[n].grid;
+    canvas.width = canvas.height = fxCanvas.width = fxCanvas.height = GRID * CELL;
+    ctx.imageSmoothingEnabled = false;
+    bg = buildBackground();
+    seenArr = new Int32Array(GRID * GRID);
+    floodQ = new Int32Array(GRID * GRID);
+    distArr = new Int16Array(GRID * GRID);
+    distQ = new Int32Array(GRID * GRID);
+    seenStamp = 0;
+    saveSettings();
+    card.className = n >= 2 ? "card wide" : "card";
+    modeBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", i + 1 === n ? "true" : "false"); });
+    fit();
+    state = "idle";
+    refreshSetup();
+  }
+
+  function setCpu(slot) {
+    if (busy()) return;
+    cpuSlots[slot] = !cpuSlots[slot];
+    saveSettings();
+    state = "idle";
+    refreshSetup();
+  }
+
+  function setLevel(n) {
+    if (busy()) return;
+    cpuLevel = n;
+    saveSettings();
+    updateMenu();
+    updateHelp();
+  }
+
+  function setPowerups(on) {
+    if (busy()) return;
+    puOn = on;
+    saveSettings();
+    puBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    puBtn.textContent = on ? "Powerups: On" : "Powerups: Off";
+    updateHelp();
+  }
+
+  // the sound button works at any time, even in the middle of a match
+  function setSound(on) {
+    soundOn = on;
+    saveSettings();
+    Sound.setEnabled(on);
+    soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    soundBtn.textContent = on ? "Sound: On" : "Sound: Off";
+  }
+
+  function statusText(p) {
+    if (!p.alive) return "OUT";
+    if (p.frozenMs > 0) return "FROZEN " + Math.ceil(p.frozenMs / 1000);
+    if (p.boostMs > 0) return "SPEED " + Math.ceil(p.boostMs / 1000);
+    return "";
+  }
+
+  function setChip(chip, val, st) {
+    val = String(val);
+    if (chip.lastVal !== val) { chip.val.textContent = val; chip.lastVal = val; }
+    if (chip.lastSt !== st) { chip.st.textContent = st; chip.lastSt = st; }
+  }
+
+  function updateScore() {
+    var i;
+    if (!players.length || !chips.length) return;
+    if (mode === 1) {
+      setChip(chips[0], players[0].score, statusText(players[0]));
+      setChip(chips[1], high, "");
+    } else {
+      for (i = 0; i < players.length; i++) setChip(chips[i], players[i].score, statusText(players[i]));
+    }
+  }
+
+  function updateClock() {
+    var sec = Math.max(0, Math.ceil(matchMs / 1000));
+    if (sec === lastClockSec) return;
+    if (lastClockSec >= 0 && state === "running" && sec >= 1 && sec <= 10) Sound.tick(sec);     // last 10 seconds
+    lastClockSec = sec;
+    clockEl.textContent = Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
+    clockEl.className = sec <= 30 ? "clock low" : "clock";
+  }
+
+  function isOccupied(x, y) {
+    var i, j, s;
+    for (j = 0; j < players.length; j++) {
+      if (!players[j].alive) continue;
+      s = players[j].snake;
+      for (i = 0; i < s.length; i++) {
+        if (s[i].x === x && s[i].y === y) return true;
+      }
+    }
+    for (j = 0; j < robots.length; j++) {
+      s = robots[j].snake;
+      for (i = 0; i < s.length; i++) {
+        if (s[i].x === x && s[i].y === y) return true;
+      }
+    }
+    for (i = 0; i < foods.length; i++) {
+      if (foods[i].x === x && foods[i].y === y) return true;
+    }
+    for (i = 0; i < pus.length; i++) {
+      if (pus[i].x === x && pus[i].y === y) return true;
+    }
+    for (i = 0; i < fires.length; i++) {
+      if (fires[i].x === x && fires[i].y === y) return true;
+    }
+    for (i = 0; i < fireballs.length; i++) {
+      if (fireballs[i].tx === x && fireballs[i].ty === y) return true;
+    }
+    return false;
+  }
+
+  function randomFreeCell() {
+    var free = [];
+    var x, y;
+    for (y = 0; y < GRID; y++) {
+      for (x = 0; x < GRID; x++) {
+        if (!isOccupied(x, y)) free.push({ x: x, y: y });
+      }
+    }
+    if (!free.length) return null;
+    return free[Math.floor(Math.random() * free.length)];
+  }
+
+  /* ---------- ui ---------- */
+
+  function showOverlay(title, text, record, glow) {
+    statsOpen = false;                       // any new message replaces the stats panel
+    statsPanel.hidden = true;
+    ovTitle.hidden = false;
+    ovText.hidden = false;
+    lastOverlay = { title: title, text: text, record: record, glow: glow };
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    ovText.className = record ? "record" : "";
+    overlay.className = glow ? "overlay win" : "overlay";
+    if (glow) overlay.style.setProperty("--glow", glow);
+    overlay.hidden = false;
+    syncStatsBtn();
+  }
+
+  // the Stats button works only on the menu or the results screen, never mid-match
+  function syncStatsBtn() {
+    if (busy()) statsOpen = false;
+    statsBtn.disabled = busy() || (state === "over" && !!pending);
+    statsBtn.textContent = statsOpen ? "Close" : "Stats";
+  }
+
+  // The panel's content is described as plain data first (easy to test), then turned into elements.
+  function buildStatRows() {
+    var s = stats, rows = [], m, n, games = 0, ties = 0, avg;
+    rows.push({ h: "Solo" });
+    if (s.solo.games) {
+      avg = Math.round(s.solo.total / s.solo.games * 10) / 10;
+      rows.push({ l: "Best score", v: s.solo.best });
+      rows.push({ l: "Games played", v: s.solo.games });
+      rows.push({ l: "Average score", v: avg });
+      rows.push({ l: "Longest snake", v: s.solo.longest });
+    } else {
+      rows.push({ e: "No solo games yet" });
+    }
+    rows.push({ h: "Versus" });
+    for (n = 2; n <= 4; n++) { games += s.multi[n].games; ties += s.multi[n].ties; }
+    if (games) {
+      m = s.multi;
+      rows.push({ l: "Rounds (2P / 3P / 4P)", v: m[2].games + " / " + m[3].games + " / " + m[4].games });
+      rows.push({ l: "Ties", v: ties });
+      ["P1", "P2", "P3", "P4"].forEach(function (t) { rows.push({ l: t + " wins", v: s.wins[t] || 0 }); });
+      ["CPU2", "CPU3", "CPU4"].forEach(function (t) { if (s.wins[t]) rows.push({ l: t + " wins", v: s.wins[t] }); });
+      if (s.top.score) rows.push({ l: "Top round score", v: s.top.score + " (" + s.top.who + ")" });
+    } else {
+      rows.push({ e: "No versus rounds yet" });
+    }
+    return rows;
+  }
+
+  function renderStats() {
+    var confirming = false, btns, closeB, resetB;
+    function el(tagName, cls, text) {
+      var e = document.createElement(tagName);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    statsPanel.textContent = "";
+    statsPanel.appendChild(el("h3", "", "STATS"));
+    buildStatRows().forEach(function (r) {
+      var row;
+      if (r.h) { statsPanel.appendChild(el("h4", "", r.h)); return; }
+      if (r.e) { statsPanel.appendChild(el("div", "empty", r.e)); return; }
+      row = el("div", "row");
+      row.appendChild(el("span", "", r.l));
+      row.appendChild(el("b", "", String(r.v)));
+      statsPanel.appendChild(row);
+    });
+    btns = el("div", "btns");
+    closeB = el("button", "", "Close");
+    resetB = el("button", "", "Reset stats");
+    wire(closeB, closeStats);
+    wire(resetB, function () {                // two presses, so records are not wiped by accident
+      if (!confirming) {
+        confirming = true;
+        resetB.textContent = "Sure?";
+        setTimeout(function () { confirming = false; resetB.textContent = "Reset stats"; }, 3000);
+        return;
+      }
+      stats = defaultStats();
+      high = 0;
+      saveStats();
+      updateScore();
+      renderStats();
+    });
+    btns.appendChild(closeB);
+    btns.appendChild(resetB);
+    statsPanel.appendChild(btns);
+  }
+
+  function openStats() {
+    if (statsBtn.disabled) return;
+    renderStats();
+    ovTitle.hidden = true;
+    ovText.hidden = true;
+    statsPanel.hidden = false;
+    overlay.className = "overlay";
+    overlay.hidden = false;
+    statsOpen = true;
+    syncStatsBtn();
+  }
+
+  function closeStats() {
+    if (!statsOpen) return;
+    showOverlay(lastOverlay.title, lastOverlay.text, lastOverlay.record, lastOverlay.glow);   // back to what was showing
+  }
+
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2200);
+  }
+
+  function setUi() {
+    var b = busy();
+    startBtn.disabled = b;
+    pauseBtn.disabled = !(state === "running" || state === "paused");
+    menuBtn.disabled = state === "idle";
+    puBtn.disabled = b;
+    modeBtns.forEach(function (m) { m.disabled = b; });
+    typeBtns.forEach(function (m) { m.disabled = b; });
+    lvlBtns.forEach(function (m) { m.disabled = b; });
+    pauseBtn.textContent = state === "paused" ? "Resume" : "Pause";
+    clockEl.hidden = !(mode > 1 && state !== "idle");
+    syncStatsBtn();
+    if (state === "running" || state === "intro") overlay.hidden = true;
+    else if (state === "paused") showOverlay("Paused", "Press Space or Resume to continue", false);
+  }
+
+  // flash each snake's controls so every player can tell which snake is theirs
+  function buildTags() {
+    var i, p, el, b, line, head, below;
+    clearTags();
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      head = p.snake[0];
+      below = head.y < GRID / 2;
+      el = document.createElement("div");
+      b = document.createElement("b");
+      line = document.createElement("span");
+      b.textContent = p.cpu ? "CPU " + (i + 1) : "PLAYER " + (i + 1);
+      line.textContent = p.cpu ? "computer" : KEY_SHORT[i];
+      el.className = "tag " + (below ? "down" : "up");
+      el.style.color = p.pal.hb;
+      el.style.left = Math.max(14, Math.min(86, (head.x + 0.5) / GRID * 100)) + "%";
+      el.style.top = ((below ? head.y + 1.9 : head.y - 0.9) / GRID * 100) + "%";
+      el.appendChild(b);
+      el.appendChild(line);
+      boardWrap.appendChild(el);
+      introTags.push(el);
+    }
+  }
+
+  function beginRun(msg) {
+    clearTags();
+    state = "running";
+    setUi();
+    say(msg);
+    Sound.go();
+  }
+
+  function start() {
+    if (busy()) return;
+    reset();
+    if (mode > 1) {
+      state = "intro";
+      introMs = INTRO_MS;
+      buildTags();
+      setUi();
+      say("Get ready. Check which snake is yours.");
+      Sound.ready();
+    } else {
+      beginRun("Game started");
+    }
+  }
+
+  function toMenu() {
+    if (state === "idle") return;
+    state = "idle";
+    refreshSetup();
+    say("Back at the main menu");
+  }
+
+  function togglePause() {
+    if (state === "running") {
+      state = "paused";
+      say("Paused");
+      Sound.pause(true);
+    } else if (state === "paused") {
+      state = "running";
+      say("Resumed");
+      Sound.pause(false);
+    } else {
+      return;
+    }
+    setUi();
+  }
+
+  /* ---------- effects (pixel particles) ---------- */
+
+  function burst(cx, cy, count, palette, speed) {
+    var k, ang, spd, life;
+    for (k = 0; k < count; k++) {
+      ang = Math.random() * Math.PI * 2;
+      spd = speed * (0.25 + Math.random());
+      life = 0.4 + Math.random() * 0.5;
+      particles.push({
+        type: "spark", x: cx, y: cy,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        life: life, max: life,
+        size: 1 + Math.floor(Math.random() * 3),
+        color: pick(palette)
+      });
+    }
+  }
+
+  function ring(cx, cy, color, big) {
+    particles.push({ type: "ring", x: cx, y: cy, life: 0.5, max: 0.5, r0: CELL * 0.5, R: CELL * (big || 3), color: color });
+  }
+
+  function floatText(cx, cy, text, color) {
+    particles.push({ type: "text", x: Math.round(cx - (text.length * 8 - 2) / 2), y: cy - 8, text: text, color: color, vy: -20, life: 1, max: 1 });
+  }
+
+  function portalFx(cx, cy, life) {
+    particles.push({ type: "portal", x: cx, y: cy, life: life, max: life });
+  }
+
+  function twinkle(cx, cy, color) {
+    var life = 0.5 + Math.random() * 0.5;
+    particles.push({ type: "twinkle", x: cx, y: cy, life: life, max: life, color: color });
+  }
+
+  // snowflake animation: an icy circle spreads out and flakes drift down inside it
+  function snowAnimation(cx, cy) {
+    var R = FREEZE_RADIUS * CELL, k, ang, r, life;
+    particles.push({ type: "frost", x: cx, y: cy, R: R, life: 0.9, max: 0.9 });
+    for (k = 0; k < 70; k++) {
+      ang = Math.random() * Math.PI * 2;
+      r = Math.sqrt(Math.random()) * R;
+      life = 1 + Math.random() * 0.9;
+      particles.push({
+        type: "flake",
+        x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r - 10,
+        vx: (Math.random() - 0.5) * 14, vy: 14 + Math.random() * 22,
+        ph: Math.random() * 6.28, big: Math.random() < 0.45,
+        delay: Math.random() * 0.45,
+        life: life, max: life,
+        color: Math.random() < 0.5 ? "#ffffff" : "#bfe9ff"
+      });
+    }
+  }
+
+  function explodeCells(cells, pal) {
+    var n = cells.length, step = Math.max(1, Math.ceil(n / 40)), i, cx, cy;
+    var palette = [pal.b, pal.hb, pal.l, "#ffd54f", "#ffffff"];
+    for (i = 0; i < n; i += step) {
+      cx = (cells[i].x + 0.5) * CELL;
+      cy = (cells[i].y + 0.5) * CELL;
+      burst(cx, cy, i === 0 ? 24 : 3, palette, 125);
+    }
+    var hx = (cells[0].x + 0.5) * CELL, hy = (cells[0].y + 0.5) * CELL;
+    particles.push({ type: "flash", x: hx, y: hy, life: 0.12, max: 0.12 });
+    ring(hx, hy, pal.l, 3);
+  }
+
+  function confetti(winnerIdx) {
+    var W = GRID * CELL, i, life;
+    var palette = ["#ffd54f", "#e53935", "#3ebd4e", "#4b7dff", "#f48fb1", "#ffffff"];
+    if (winnerIdx >= 0) {
+      var wc = PAL_LIST[winnerIdx].hb;
+      palette.push(wc, wc, wc, wc, "#ffffff", "#ffd54f");
+    }
+    for (i = 0; i < 150; i++) {
+      life = 2.2 + Math.random() * 0.6;
+      particles.push({
+        type: "confetti",
+        x: Math.random() * W,
+        y: -4 - Math.random() * W * 0.2,
+        vx: (Math.random() - 0.5) * W * 0.25,
+        vy: W * (0.1 + Math.random() * 0.15),
+        g: W * 1.4, vmax: W * 0.4, sway: W * 0.05,
+        ph: Math.random() * 6.28,
+        w: 2 + Math.floor(Math.random() * 2), h: 2 + Math.floor(Math.random() * 2),
+        delay: Math.random() * 0.6,
+        life: life, max: life,
+        color: pick(palette)
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    var i, p, f;
+    for (i = particles.length - 1; i >= 0; i--) {
+      p = particles[i];
+      if (p.delay > 0) { p.delay -= dt; continue; }
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      if (p.type === "spark") {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        f = Math.pow(0.04, dt);
+        p.vx *= f;
+        p.vy *= f;
+      } else if (p.type === "confetti") {
+        p.vy = Math.min(p.vy + p.g * dt, p.vmax);
+        p.x += (p.vx + Math.sin(p.life * 6 + p.ph) * p.sway) * dt;
+        p.y += p.vy * dt;
+        p.vx *= Math.pow(0.6, dt);
+      } else if (p.type === "flake") {
+        p.x += (p.vx + Math.sin(p.life * 4 + p.ph) * 10) * dt;
+        p.y += p.vy * dt;
+      } else if (p.type === "text") {
+        p.y += p.vy * dt;
+      }
+    }
+  }
+
+  function drawFlake(x, y, big, color) {
+    var pts = big
+      ? [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [0, 2], [1, 2], [3, 2], [4, 2], [1, 1], [3, 1], [1, 3], [3, 3]]
+      : [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]];
+    var k;
+    fx.fillStyle = color;
+    for (k = 0; k < pts.length; k++) fx.fillRect(Math.round(x) + pts[k][0], Math.round(y) + pts[k][1], 1, 1);
+  }
+
+  function drawText(text, x, y, color) {
+    var c, r, col, g, pass, ox;
+    for (pass = 0; pass < 2; pass++) {
+      fx.fillStyle = pass === 0 ? "#1b1226" : color;
+      ox = Math.round(x);
+      for (c = 0; c < text.length; c++) {
+        g = GLYPHS[text[c]];
+        if (g) {
+          for (r = 0; r < 5; r++) {
+            for (col = 0; col < 3; col++) {
+              if (g[r][col] === "#") fx.fillRect(ox + col * 2 + (pass === 0 ? 1 : 0), Math.round(y) + r * 2 + (pass === 0 ? 1 : 0), 2, 2);
+            }
+          }
+        }
+        ox += 8;
+      }
+    }
+  }
+
+  // pixel disc and ring around a point, repeated across the wrapped edges
+  function drawFrost(p, t) {
+    var W = fxCanvas.width, prog = 1 - t, r = Math.round(p.R * Math.min(1, prog * 1.6));
+    var ox, oy, dy, w, a, cx, cy, step;
+    for (ox = -1; ox <= 1; ox++) {
+      for (oy = -1; oy <= 1; oy++) {
+        cx = Math.round(p.x) + ox * W;
+        cy = Math.round(p.y) + oy * W;
+        if (cx + r < 0 || cx - r > W || cy + r < 0 || cy - r > W) continue;
+        fx.fillStyle = "rgba(190, 232, 255, " + (0.28 * t).toFixed(2) + ")";
+        for (dy = -r; dy <= r; dy += 1) {
+          if (cy + dy < 0 || cy + dy >= W) continue;
+          w = Math.floor(Math.sqrt(r * r - dy * dy));
+          fx.fillRect(cx - w, cy + dy, w * 2, 1);
+        }
+        fx.fillStyle = "#e8f8ff";
+        step = 2 / Math.max(r, 2);
+        for (a = 0; a < 6.283; a += step) {
+          fx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2);
+        }
+      }
+    }
+  }
+
+  // swirling magenta and cyan spiral
+  function drawPortal(p, t) {
+    var prog = 1 - t, rad = CELL * 1.5 * Math.min(1, prog * 4) * (t < 0.25 ? t / 0.25 : 1);
+    var arm, k, ang, rr;
+    for (arm = 0; arm < 2; arm++) {
+      fx.fillStyle = arm ? "#5de0ff" : "#ff6bff";
+      for (k = 1; k <= 14; k++) {
+        ang = arm * Math.PI + k * 0.5 + prog * 12;
+        rr = rad * k / 14;
+        fx.fillRect(Math.round(p.x + Math.cos(ang) * rr) - 1, Math.round(p.y + Math.sin(ang) * rr) - 1, 2, 2);
+      }
+    }
+    fx.fillStyle = "#ffffff";
+    fx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
+  }
+
+  function drawParticles() {
+    var i, p, t, h, size, x0, y0, sz;
+    fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    for (i = 0; i < particles.length; i++) {
+      p = particles[i];
+      if (p.delay > 0) continue;
+      t = p.life / p.max;
+      if (p.type === "spark") {
+        if (t < 0.3 && Math.floor(p.life * 40) % 2) continue;      // flicker out
+        sz = Math.max(1, Math.round(p.size * (0.5 + t)));
+        fx.fillStyle = p.color;
+        fx.fillRect(Math.round(p.x), Math.round(p.y), sz, sz);
+      } else if (p.type === "flash") {
+        h = Math.round(CELL * (0.9 + (1 - t) * 0.6));
+        fx.fillStyle = "#ffffff";
+        fx.fillRect(Math.round(p.x) - h, Math.round(p.y) - h, h * 2, h * 2);
+      } else if (p.type === "ring") {
+        h = Math.round(p.r0 + (p.R - p.r0) * (1 - t));
+        size = h * 2;
+        x0 = Math.round(p.x) - h;
+        y0 = Math.round(p.y) - h;
+        fx.fillStyle = p.color;
+        fx.fillRect(x0, y0, size, 2);
+        fx.fillRect(x0, y0 + size - 2, size, 2);
+        fx.fillRect(x0, y0, 2, size);
+        fx.fillRect(x0 + size - 2, y0, 2, size);
+      } else if (p.type === "frost") {
+        drawFrost(p, t);
+      } else if (p.type === "portal") {
+        drawPortal(p, t);
+      } else if (p.type === "twinkle") {
+        sz = Math.round(1 + 2 * Math.sin(Math.PI * (1 - t)));
+        fx.fillStyle = p.color;
+        fx.fillRect(Math.round(p.x) - sz, Math.round(p.y), sz * 2 + 1, 1);
+        fx.fillRect(Math.round(p.x), Math.round(p.y) - sz, 1, sz * 2 + 1);
+      } else if (p.type === "flake") {
+        if (t < 0.25 && Math.floor(p.life * 30) % 2) continue;
+        drawFlake(p.x, p.y, p.big, p.color);
+      } else if (p.type === "text") {
+        if (t < 0.25 && Math.floor(p.life * 30) % 2) continue;
+        drawText(p.text, p.x, p.y, p.color);
+      } else {
+        if (p.life < 0.4 && Math.floor(p.life * 30) % 2) continue;
+        fx.fillStyle = p.color;
+        fx.fillRect(Math.round(p.x), Math.round(p.y), p.w, p.h);
+      }
+    }
+  }
+
+  /* ---------- timing helpers ---------- */
+
+  // how far along an entity is between its previous and current cell (0..1)
+  function entAlpha(e) {
+    if (state === "over") return 1;
+    // a frozen snake settles onto the cell it logically occupies, so what you see is what can hurt you
+    if (e.frozenMs > 0) return Math.min(1, e.fa + (e.freezeTotal - e.frozenMs) / 150);
+    return Math.min(1, (e.since + acc / SUB_MS) / e.span);
+  }
+
+  // change speed without a visible jump
+  function setPeriod(e, period) {
+    var a = e.since / e.span;
+    e.period = period;
+    e.span = period;
+    e.since = a * period;
+    e.cd = Math.max(1, Math.round(period - e.since));
+  }
+
+  function freeze(e) {
+    e.fa = entAlpha(e);
+    e.freezeTotal = FREEZE_MS;
+    e.frozenMs = FREEZE_MS;
+  }
+
+  function thaw(e) {
+    e.prev = copyCells(e.snake);
+    e.since = 0;
+    e.span = e.period;
+    e.cd = e.period;
+  }
+
+  /* ---------- computer players ---------- */
+
+  function wrapDelta(d) {
+    if (d > GRID / 2) return d - GRID;
+    if (d < -GRID / 2) return d + GRID;
+    return d;
+  }
+
+  function flood(sx, sy, blocked, cap) {
+    var stamp = ++seenStamp, qh = 0, qt = 0, n = 0, id, x, y, k, nx, ny, nid;
+    floodQ[qt++] = sy * GRID + sx;
+    seenArr[sy * GRID + sx] = stamp;
+    while (qh < qt && n < cap) {
+      id = floodQ[qh++];
+      n++;
+      x = id % GRID;
+      y = (id - x) / GRID;
+      for (k = 0; k < 4; k++) {
+        nx = (x + DX[k] + GRID) % GRID;
+        ny = (y + DY[k] + GRID) % GRID;
+        nid = ny * GRID + nx;
+        if (!blocked[nid] && seenArr[nid] !== stamp) {
+          seenArr[nid] = stamp;
+          floodQ[qt++] = nid;
+        }
+      }
+    }
+    return n;
+  }
+
+  // steps to the nearest target from every free cell
+  function bfsDist(targets, blocked) {
+    var qh = 0, qt = 0, id, x, y, k, nx, ny, nid, i;
+    distArr.fill(-1);
+    for (i = 0; i < targets.length; i++) {
+      id = targets[i].y * GRID + targets[i].x;
+      if (!blocked[id] && distArr[id] < 0) { distArr[id] = 0; distQ[qt++] = id; }
+    }
+    while (qh < qt) {
+      id = distQ[qh++];
+      x = id % GRID;
+      y = (id - x) / GRID;
+      for (k = 0; k < 4; k++) {
+        nx = (x + DX[k] + GRID) % GRID;
+        ny = (y + DY[k] + GRID) % GRID;
+        nid = ny * GRID + nx;
+        if (!blocked[nid] && distArr[nid] < 0) {
+          distArr[nid] = distArr[id] + 1;
+          distQ[qt++] = nid;
+        }
+      }
+    }
+  }
+
+  function aiChoose(p) {
+    var P = AI_LEVELS[cpuLevel - 1], d = p.dir, h = p.snake[0];
+    var cands = [d, { x: d.y, y: -d.x }, { x: -d.y, y: d.x }];
+
+    var blocked = new Uint8Array(GRID * GRID), j, s, end, targets = [];
+    players.forEach(function (q) {
+      if (!q.alive) return;
+      if (q !== p && Math.random() > P.notice) return;           // low levels sometimes overlook rivals
+      s = q.snake;
+      // a moving tail frees its cell; careful players only count on that for their own tail
+      if (q === p) end = (q.frozenMs > 0 || q.grow > 0) ? s.length : s.length - 1;
+      else end = (q.frozenMs > 0 || P.headOn) ? s.length : s.length - 1;
+      for (j = 0; j < end; j++) blocked[s[j].y * GRID + s[j].x] = 1;
+    });
+    robots.forEach(function (r) {
+      if (r.owner === p.idx || Math.random() > P.notice) return;
+      r.snake.forEach(function (c) { blocked[c.y * GRID + c.x] = 1; });
+      if (P.headOn) blocked[norm(r.snake[0].y + r.dir.y) * GRID + norm(r.snake[0].x + r.dir.x)] = 1;
+    });
+    if (Math.random() <= P.notice) {                              // fire and incoming fireballs
+      fires.forEach(function (f) { if (f.owner !== p.idx) blocked[f.y * GRID + f.x] = 1; });
+    }
+    fireballs.forEach(function (b) { blocked[b.ty * GRID + b.tx] = 1; });
+
+    // a slip-up is a random move, but never one into something deadly or into a dead end
+    if (Math.random() < P.mistake) {
+      var safe = cands.filter(function (c) { return !blocked[norm(h.y + c.y) * GRID + norm(h.x + c.x)]; });
+      var roomy = safe.filter(function (c) {
+        return flood(norm(h.x + c.x), norm(h.y + c.y), blocked, P.depth) >= Math.min(P.depth, p.snake.length + 3);
+      });
+      if (roomy.length) return pick(roomy);
+      if (safe.length) return pick(safe);
+    }
+
+    foods.forEach(function (f) { targets.push(f); });
+    if (P.powerups) pus.forEach(function (u) { targets.push(u); });
+    if (P.bfs) bfsDist(targets, blocked);
+
+    var best = d, bestScore = -1e9, focused = Math.random() < P.focus;      // decide once per move
+    cands.forEach(function (c) {
+      var x = norm(h.x + c.x), y = norm(h.y + c.y), idx = y * GRID + x, sc = 0, space, need, dist, k;
+      if (blocked[idx]) {
+        sc -= 1000;
+      } else {
+        if (P.headOn) {
+          players.forEach(function (q) {
+            if (q === p || !q.alive) return;
+            var qh = q.snake[0], qd = q.dir, opts = [qd, { x: qd.y, y: -qd.x }, { x: -qd.y, y: qd.x }];
+            opts.forEach(function (o) {
+              if (norm(qh.x + o.x) === x && norm(qh.y + o.y) === y) sc -= 120;      // avoid head-on crashes
+            });
+          });
+        }
+        space = flood(x, y, blocked, P.depth);
+        need = Math.min(P.depth, p.snake.length + 3);
+        if (space < need) sc -= (need - space) * 8;                                 // avoid dead ends
+        else sc += Math.min(space, P.depth) * 0.05;
+        if (focused) {
+          if (P.bfs) {
+            dist = distArr[idx] < 0 ? 999 : distArr[idx];
+          } else {
+            dist = 999;
+            for (k = 0; k < targets.length; k++) {
+              dist = Math.min(dist, Math.abs(wrapDelta(targets[k].x - x)) + Math.abs(wrapDelta(targets[k].y - y)));
+            }
+          }
+          sc -= dist * 10;
+        } else if (c === d) {
+          sc += 5;
+        }
+      }
+      sc += Math.random() * 0.5;
+      if (sc > bestScore) { bestScore = sc; best = c; }
+    });
+    return best;
+  }
+
+  // a robot tries to get in the way of the opponent with the highest score
+  function robotChoose(r) {
+    var P = ROBOT_AI, d = r.dir, h = r.snake[0];
+    var cands = [d, { x: d.y, y: -d.x }, { x: -d.y, y: d.x }];
+    if (Math.random() < P.mistake) return pick(cands);
+
+    var blocked = new Uint8Array(GRID * GRID), j, s, end, leader = null, goal = null;
+    // its own body, plus the sides of every snake except its summoner's (running into a head is fine)
+    for (j = 1; j < r.snake.length; j++) blocked[r.snake[j].y * GRID + r.snake[j].x] = 1;
+    players.forEach(function (q) {
+      if (!q.alive || q.idx === r.owner) return;
+      if (Math.random() > P.notice) return;
+      s = q.snake;
+      end = q.frozenMs > 0 ? s.length : s.length - 1;
+      for (j = 1; j < end; j++) blocked[s[j].y * GRID + s[j].x] = 1;
+    });
+    robots.forEach(function (o) {
+      if (o === r || o.owner === r.owner) return;
+      for (j = 1; j < o.snake.length; j++) blocked[o.snake[j].y * GRID + o.snake[j].x] = 1;
+    });
+
+    players.forEach(function (q) {
+      if (q.alive && q.idx !== r.owner && (!leader || q.score > leader.score)) leader = q;
+    });
+    if (leader) {
+      goal = { x: norm(leader.snake[0].x + leader.dir.x * 2), y: norm(leader.snake[0].y + leader.dir.y * 2) };
+      if (blocked[goal.y * GRID + goal.x]) goal = { x: leader.snake[0].x, y: leader.snake[0].y };
+      bfsDist([goal], blocked);
+    } else {
+      distArr.fill(-1);
+    }
+
+    var best = d, bestScore = -1e9, focused = Math.random() < P.focus;      // decide once per move
+    cands.forEach(function (c) {
+      var x = norm(h.x + c.x), y = norm(h.y + c.y), idx = y * GRID + x, sc = 0, space, need;
+      if (blocked[idx]) {
+        sc -= 1000;
+      } else {
+        space = flood(x, y, blocked, P.depth);
+        need = Math.min(P.depth, r.snake.length + 2);
+        if (space < need) sc -= (need - space) * 8;
+        if (leader && focused) sc -= (distArr[idx] < 0 ? 999 : distArr[idx]) * 10;
+        else if (c === d) sc += 5;
+      }
+      sc += Math.random() * 0.5;
+      if (sc > bestScore) { bestScore = sc; best = c; }
+    });
+    return best;
+  }
+
+  /* ---------- powerups ---------- */
+
+  function powerPool() {
+    return mode === 1 ? ["wing", "treat", "treat"] : ["snow", "robot", "wing", "portal", "fire", "treat", "treat"];
+  }
+
+  function spawnPowerups() {
+    var n = Math.random() < (DOUBLE_CHANCE[mode] || 0) ? 2 : 1;
+    var used = [], k, c, pool, t;
+    for (k = 0; k < n; k++) {
+      c = randomFreeCell();
+      if (!c) break;
+      pool = powerPool().filter(function (x) { return used.indexOf(x) < 0; });
+      t = pick(pool);
+      used.push(t);
+      pus.push({ type: t, x: c.x, y: c.y, ms: POWERUP_LIFE_MS, color: POWER_COLORS[t], i: Math.floor(Math.random() * TREAT_SPRITES.length) });
+    }
+    if (!pus.length) puNext = 2000;
+  }
+
+  function spawnRobot(p) {
+    var h = p.snake[0], d = p.dir, rd, cells = [], i;
+    var len = Math.max(3, Math.round(p.snake.length * ROBOT_LEN_FACTOR));
+    // it first heads off to the left or right of the way the toucher was facing, at random
+    rd = Math.random() < 0.5 ? { x: d.y, y: -d.x } : { x: -d.y, y: d.x };
+    for (i = 0; i < len; i++) cells.push({ x: norm(h.x - rd.x * i), y: norm(h.y - rd.y * i) });
+    robots.push({
+      kind: "robot", owner: p.idx, pal: ROBOT_PAL, eye: p.pal,
+      snake: cells, prev: copyCells(cells), dir: rd, ms: ROBOT_MS,
+      period: SUBSTEPS, cd: SUBSTEPS, since: 0, span: SUBSTEPS,
+      frozenMs: 0, freezeTotal: FREEZE_MS, boostMs: 0, fa: 0, moving: false, growNow: false
+    });
+  }
+
+  function nearSnake(e, cx, cy) {
+    var i, dx, dy;
+    for (i = 0; i < e.snake.length; i++) {
+      dx = wrapDelta(e.snake[i].x - cx);
+      dy = wrapDelta(e.snake[i].y - cy);
+      if (dx * dx + dy * dy <= FREEZE_RADIUS * FREEZE_RADIUS) return true;
+    }
+    return false;
+  }
+
+  // the route a snake of the given length would take if it followed another snake's path
+  function followPath(cells, len) {
+    var out = copyCells(cells.slice(0, len)), last, before, dx, dy;
+    while (out.length < len) {
+      last = out[out.length - 1];
+      before = out[out.length - 2] || { x: last.x - 1, y: last.y };
+      dx = wrapDelta(last.x - before.x);
+      dy = wrapDelta(last.y - before.y);
+      out.push({ x: norm(last.x + dx), y: norm(last.y + dy) });
+    }
+    return out;
+  }
+
+  // two snakes trade places; each keeps its own length
+  function swapPlaces(p, q) {
+    var lenP = p.snake.length, lenQ = q.snake.length;
+    var pathQ = followPath(q.snake, lenP), pathP = followPath(p.snake, lenQ);
+    var oldP = { x: p.snake[0].x, y: p.snake[0].y }, oldQ = { x: q.snake[0].x, y: q.snake[0].y };
+    var dp = p.dir;
+    p.snake = pathQ;
+    q.snake = pathP;
+    p.dir = q.dir;
+    q.dir = dp;
+    p.queue = [];
+    q.queue = [];
+    p.prev = copyCells(p.snake);
+    q.prev = copyCells(q.snake);
+    holdMs = SWAP_HOLD_MS;
+    swapFx = { ents: [p, q], total: SWAP_HOLD_MS };
+    Sound.portal();
+    [oldP, oldQ, p.snake[0], q.snake[0]].forEach(function (c) {
+      portalFx((c.x + 0.5) * CELL, (c.y + 0.5) * CELL, SWAP_HOLD_MS / 1000);
+      burst((c.x + 0.5) * CELL, (c.y + 0.5) * CELL, 10, ["#ff6bff", "#5de0ff", "#ffffff"], 60);
+    });
+  }
+
+  // fire may not land on anything, nor directly in front of a snake
+  function validFireCell(x, y) {
+    var i, k, h, d;
+    if (isOccupied(x, y)) return false;
+    for (i = 0; i < players.length; i++) {
+      if (!players[i].alive) continue;
+      h = players[i].snake[0];
+      d = players[i].dir;
+      for (k = 1; k <= FIRE_SAFE_AHEAD; k++) {
+        if (norm(h.x + d.x * k) === x && norm(h.y + d.y * k) === y) return false;
+      }
+    }
+    return true;
+  }
+
+  function pickFireCell() {
+    var free = [], x, y;
+    for (y = 0; y < GRID; y++) {
+      for (x = 0; x < GRID; x++) {
+        if (validFireCell(x, y)) free.push({ x: x, y: y });
+      }
+    }
+    return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+  }
+
+  // x + 2 fireballs, where x is the number of players, rain down one after another
+  function launchFireballs(p) {
+    var n = players.length + 2, i, c;
+    for (i = 0; i < n; i++) {
+      c = pickFireCell();
+      if (!c) break;
+      fireballs.push({ tx: c.x, ty: c.y, owner: p.idx, delay: i * 170 + Math.random() * 100, t: 0 });
+    }
+  }
+
+  function landFireball(b) {
+    var c = { x: b.tx, y: b.ty }, life = rand(FIRE_LIFE), pal = PAL_LIST[b.owner];
+    if (!validFireCell(c.x, c.y)) {                 // a snake moved in the way: pick another square
+      c = pickFireCell();
+      if (!c) return;
+    }
+    fires.push({ x: c.x, y: c.y, owner: b.owner, ms: life, total: life });
+    Sound.thud();
+    burst((c.x + 0.5) * CELL, (c.y + 0.5) * CELL, 10, [pal.b, pal.hb, pal.l, "#ffffff"], 70);
+    ring((c.x + 0.5) * CELL, (c.y + 0.5) * CELL, pal.hb, 1.8);
+  }
+
+  function fireTimers() {
+    var i, b;
+    for (i = fires.length - 1; i >= 0; i--) {
+      fires[i].ms -= SUB_MS;
+      if (fires[i].ms <= 0) fires.splice(i, 1);
+    }
+    for (i = fireballs.length - 1; i >= 0; i--) {
+      b = fireballs[i];
+      if (b.delay > 0) { b.delay -= SUB_MS; continue; }
+      if (b.t === 0) Sound.whistle(FIRE_FALL_MS / 1000);       // starts whistling as it begins to fall
+      b.t += SUB_MS;
+      if (b.t >= FIRE_FALL_MS) {
+        fireballs.splice(i, 1);
+        landFireball(b);
+      }
+    }
+  }
+
+  function applyPowerup(p, u) {
+    var t = u.type, hx = (p.snake[0].x + 0.5) * CELL, hy = (p.snake[0].y + 0.5) * CELL;
+    var name = tag(p), hit, others, q, cx = p.snake[0].x, cy = p.snake[0].y;
+    if (t === "snow") {
+      hit = players.filter(function (o) { return o.alive && o !== p && nearSnake(o, cx, cy); })
+        .concat(robots.filter(function (r) { return r.owner !== p.idx && nearSnake(r, cx, cy); }));
+      hit.forEach(function (o) {
+        freeze(o);
+        burst((o.snake[0].x + 0.5) * CELL, (o.snake[0].y + 0.5) * CELL, 14, ["#ffffff", "#8fd8ff", "#d9f4ff"], 70);
+      });
+      snowAnimation(hx, hy);
+      Sound.snow();
+      toast(hit.length ? name + " froze " + hit.length + (hit.length === 1 ? " snake!" : " snakes!") : name + " cold snap, nobody near!");
+    } else if (t === "wing") {
+      p.boostMs = BOOST_MS;
+      setPeriod(p, BOOST_FACTOR_PERIOD);
+      burst(hx, hy, 16, ["#ffffff", "#bfe9ff", "#7bffb0"], 80);
+      Sound.wing();
+      toast(name + " took wing!");
+    } else if (t === "robot") {
+      spawnRobot(p);
+      burst(hx, hy, 16, ["#aeb9c6", "#ffffff", "#c77dff"], 80);
+      ring(hx, hy, "#c77dff", 3);
+      Sound.robot();
+      toast(name + " summons a robot!");
+    } else if (t === "fire") {
+      launchFireballs(p);
+      burst(hx, hy, 16, [p.pal.b, p.pal.hb, p.pal.l, "#ffffff"], 80);
+      ring(hx, hy, p.pal.hb, 3);
+      Sound.fireCall();
+      toast(name + " calls down fire!");
+    } else if (t === "portal") {
+      others = players.filter(function (o) { return o.alive && o !== p; });
+      if (others.length) {
+        q = pick(others);
+        swapPlaces(p, q);
+        toast(name + " swaps places with " + tag(q) + "!");
+      } else {
+        burst(hx, hy, 12, ["#ff6bff", "#5de0ff"], 60);
+        Sound.pop();
+        toast("The portal fizzles out...");
+      }
+    } else {
+      p.score += TREAT_POINTS;
+      p.collected += TREAT_GROWTH;
+      burst(hx, hy, 22, ["#ffd54f", "#ffffff", "#f48fb1", "#8cf27a", "#8fd8ff"], 95);
+      ring(hx, hy, "#ffd54f", 2.5);
+      floatText(hx, hy, "+" + TREAT_POINTS, "#ffd54f");
+      Sound.treat();
+    }
+  }
+
+  function powerupTimers() {
+    var i;
+    if (!puOn) return;
+    if (pus.length) {
+      for (i = 0; i < pus.length; i++) pus[i].ms -= SUB_MS;
+      pus = pus.filter(function (u) { return u.ms > 0; });
+      if (!pus.length) puNext = rand(POWERUP_GAP);
+    } else {
+      puNext -= SUB_MS;
+      if (puNext <= 0) spawnPowerups();
+    }
+  }
+
+  /* ---------- game logic ---------- */
+
+  // half of a dead snake's collected food lands around where it died
+  function dropFood(cx, cy, n) {
+    var r = 2 + Math.ceil(Math.sqrt(n)), cand, dx, dy, x, y, i, j, t;
+    for (;;) {
+      cand = [];
+      for (dy = -r; dy <= r; dy++) {
+        for (dx = -r; dx <= r; dx++) {
+          x = norm(cx + dx);
+          y = norm(cy + dy);
+          if (!isOccupied(x, y)) cand.push({ x: x, y: y });
+        }
+      }
+      if (cand.length >= n || r >= GRID / 2) break;
+      r += 1;
+    }
+    for (i = cand.length - 1; i > 0; i--) {
+      j = Math.floor(Math.random() * (i + 1));
+      t = cand[i]; cand[i] = cand[j]; cand[j] = t;
+    }
+    for (i = 0; i < n && i < cand.length; i++) {
+      foods.push({ x: cand[i].x, y: cand[i].y, i: Math.floor(Math.random() * FOOD_SPRITES.length) });
+    }
+  }
+
+  // reason: "death" when the last kill ended it, "time" when the clock ran out
+  function finishRound(reason, deadNow) {
+    var a, best, pool, winners, winner, title, text, scores, last, delay, glow = null;
+    state = "over";
+    setUi();
+    last = deadNow && deadNow.length ? deadNow[deadNow.length - 1] : null;
+    if (reason === "death" && last && last.deadAt) {
+      finale = { start: lastFrame, ox: (last.deadAt.x + 0.5) / GRID * 100, oy: (last.deadAt.y + 0.5) / GRID * 100 };
+      delay = FINALE_MS;                                   // slow-motion zoom on the final kill
+      Sound.finale();
+    } else {
+      delay = 400;
+      if (reason === "time") Sound.buzzer();
+    }
+    if (mode === 1) {
+      a = players[0].score;
+      stats.solo.games += 1;
+      stats.solo.total += a;
+      stats.solo.longest = Math.max(stats.solo.longest, players[0].maxLen);
+      if (a > stats.solo.best) {
+        stats.solo.best = a;
+        newRecord = true;
+      }
+      high = stats.solo.best;
+      saveStats();
+      updateScore();
+      pending = {
+        at: lastFrame + delay,
+        title: "Game over",
+        text: newRecord ? "New high score! " + a : "Score " + a + ". Press Start to play again",
+        record: newRecord,
+        winner: null,
+        glow: newRecord ? "#7dff8a" : null
+      };
+      say("Game over. Score " + a + (newRecord ? ". New high score." : ""));
+    } else {
+      // last snake standing wins; if the last ones fell together, or time ran out, points decide
+      pool = players.filter(isAlive);
+      if (reason === "death" && pool.length === 0) pool = deadNow || [];
+      best = Math.max.apply(null, pool.map(function (p) { return p.score; }));
+      winners = pool.filter(function (p) { return p.score === best; });
+      winner = winners.length === 1 ? winners[0].idx : -1;
+      title = winner < 0 ? "It's a tie!" : fullName(players[winner]) + " wins!";
+      scores = players.map(function (p) { return tag(p) + ": " + p.score; }).join("   ");
+      text = (reason === "time" ? "Time's up!" : "Last snake standing!") + "\n" + scores;
+      updateScore();
+      glow = winner >= 0 ? PAL_LIST[winner].hb : null;
+      stats.multi[mode].games += 1;                         // saved records
+      if (winner < 0) stats.multi[mode].ties += 1;
+      else stats.wins[tag(players[winner])] = (stats.wins[tag(players[winner])] || 0) + 1;
+      players.forEach(function (p) {
+        if (p.score > stats.top.score) { stats.top.score = p.score; stats.top.who = tag(p); }
+      });
+      saveStats();
+      pending = { at: lastFrame + delay, title: title, text: text, record: false, winner: winner, glow: glow };
+      say(title + " " + scores);
+    }
+  }
+
+  function subtick() {
+    var i, k, survivors, dead = [], movers, eaten = [], robotsLeft = [], rDead = [];
+
+    powerupTimers();
+    fireTimers();
+    if (mode > 1) {
+      matchMs -= SUB_MS;
+      updateClock();
+    }
+
+    // robots time out with a little explosion
+    robots.forEach(function (r) {
+      r.ms -= SUB_MS;
+      if (r.ms <= 0) { explodeCells(r.snake, ROBOT_PAL); Sound.pop(); }
+      else robotsLeft.push(r);
+    });
+    robots = robotsLeft;
+
+    var ents = players.filter(isAlive).concat(robots);
+
+    // effect timers and who moves this step
+    ents.forEach(function (e) {
+      e.moving = false;
+      if (e.boostMs > 0) {
+        e.boostMs -= SUB_MS;
+        if (e.boostMs <= 0) { e.boostMs = 0; setPeriod(e, SUBSTEPS); }
+      }
+      if (e.frozenMs > 0) {
+        e.frozenMs -= SUB_MS;
+        if (e.frozenMs <= 0) { e.frozenMs = 0; thaw(e); }
+        return;
+      }
+      e.since += 1;
+      e.cd -= 1;
+      if (e.cd <= 0) e.moving = true;
+    });
+
+    movers = ents.filter(function (e) { return e.moving; });
+
+    movers.forEach(function (e) {
+      var h = e.snake[0], j, add = 0;
+      e.prev = copyCells(e.snake);
+      if (e.kind === "player") {
+        if (e.cpu) e.dir = aiChoose(e);
+        else if (e.queue.length) e.dir = e.queue.shift();
+      } else {
+        e.dir = robotChoose(e);
+      }
+      e.nx = norm(h.x + e.dir.x);                   // walls wrap around
+      e.ny = norm(h.y + e.dir.y);
+      e.eatFood = -1;
+      e.growNow = false;
+      e.add = 0;
+      if (e.kind === "player") {
+        for (j = 0; j < foods.length; j++) {
+          if (foods[j].x === e.nx && foods[j].y === e.ny) e.eatFood = j;
+        }
+        if (e.eatFood >= 0) add += 1;                // one food = one point = one segment
+        for (j = 0; j < pus.length; j++) {
+          if (pus[j].type === "treat" && pus[j].x === e.nx && pus[j].y === e.ny) add += TREAT_GROWTH;
+        }
+        e.add = add;
+        e.growNow = e.grow + add > 0;
+      }
+    });
+
+    // collisions are judged on the positions before anyone moves
+    function cellsOf(q) { return q.snake.length - (q.moving && !q.growNow ? 1 : 0); }
+    function hits(q, x, y, from) {
+      var n = cellsOf(q), c;
+      for (c = from || 0; c < n; c++) if (q.snake[c].x === x && q.snake[c].y === y) return true;
+      return false;
+    }
+    players.filter(isAlive).forEach(function (p) {
+      var d = false, killer = -1;
+      function die(by) { d = true; if (killer < 0 && by !== p.idx && by >= 0) killer = by; }    // who gets the credit
+      ents.forEach(function (q) {
+        if (q.kind === "robot") {
+          if (q.owner === p.idx) return;                                      // your own robot cannot hurt you
+          if (p.moving && hits(q, p.nx, p.ny)) die(q.owner);                  // you ran into the robot
+          if (q.moving) {
+            if (p.snake[0].x === q.nx && p.snake[0].y === q.ny) die(q.owner); // robot ran into your head
+            if (p.moving && p.nx === q.nx && p.ny === q.ny) die(q.owner);
+          }
+        } else {
+          if (p.moving && hits(q, p.nx, p.ny)) die(q.idx);
+          if (q !== p && p.moving && q.moving && q.nx === p.nx && q.ny === p.ny) die(q.idx);     // head-on
+        }
+      });
+      if (p.moving) {
+        fires.forEach(function (f) {
+          if (f.owner !== p.idx && f.x === p.nx && f.y === p.ny) die(f.owner);
+        });
+      }
+      if (d) { p.killer = killer; dead.push(p); }
+    });
+    // a robot that runs into the side of a snake other than its summoner is destroyed
+    robots.filter(function (r) { return r.moving; }).forEach(function (r) {
+      var d = false;
+      ents.forEach(function (q) {
+        if (q === r) return;
+        if (q.kind === "player" && q.idx === r.owner) return;
+        if (q.kind === "robot" && q.owner === r.owner) return;
+        if (hits(q, r.nx, r.ny, 1)) d = true;
+      });
+      if (d) rDead.push(r);
+    });
+
+    dead.forEach(function (p) {
+      p.alive = false;
+      p.deadAt = { x: p.snake[0].x, y: p.snake[0].y };
+      explodeCells(p.snake, p.pal);
+      Sound.die();
+    });
+    rDead.forEach(function (r) { explodeCells(r.snake, ROBOT_PAL); Sound.pop(); });
+    if (rDead.length) robots = robots.filter(function (r) { return rDead.indexOf(r) < 0; });
+
+    survivors = players.filter(isAlive);
+    var credited = [];
+    if (dead.length && mode > 1) {
+      dead.forEach(function (p) {          // only the snake that was bumped into scores
+        if (p.killer >= 0 && players[p.killer]) {
+          players[p.killer].score += KILL_AWARD;
+          if (credited.indexOf(p.killer) < 0) credited.push(p.killer);
+        }
+      });
+    }
+
+    if (credited.length) Sound.points();
+
+    // everyone still moving takes a step
+    movers.forEach(function (e) {
+      if (e.kind === "player" && !e.alive) return;
+      if (e.kind === "robot" && rDead.indexOf(e) >= 0) return;
+      e.snake.unshift({ x: e.nx, y: e.ny });
+      if (!e.growNow) e.snake.pop();
+      if (e.kind === "player") {
+        if (e.snake.length > e.maxLen) e.maxLen = e.snake.length;
+        e.grow = Math.max(0, e.grow + e.add - (e.growNow ? 1 : 0));     // treats pay out over the next few steps
+        if (e.eatFood >= 0) {
+          e.score += 1;
+          e.collected += 1;
+          eaten.push(e.eatFood);
+          Sound.eat(e.idx);
+        }
+      }
+      e.since = 0;
+      e.span = e.period;
+      e.cd = e.period;
+    });
+
+    if (eaten.length) {
+      foods = foods.filter(function (f, idx) { return eaten.indexOf(idx) < 0; });
+      while (foods.length < mode) {             // keep the base amount, dropped food is extra
+        k = spawnFood();
+        if (!k) break;
+        foods.push(k);
+      }
+    }
+
+    // powerup pickups
+    if (pus.length) {
+      movers.forEach(function (e) {
+        if (e.kind !== "player" || !e.alive) return;
+        for (i = pus.length - 1; i >= 0; i--) {
+          if (pus[i].x === e.nx && pus[i].y === e.ny) {
+            applyPowerup(e, pus[i]);
+            pus.splice(i, 1);
+          }
+        }
+      });
+      if (!pus.length) puNext = rand(POWERUP_GAP);
+    }
+
+    // a dead snake leaves half of its food behind
+    if (mode > 1 && survivors.length >= 2) {
+      dead.forEach(function (p) {
+        var n = Math.floor(p.collected / 2);
+        if (n > 0) dropFood(p.deadAt.x, p.deadAt.y, n);
+      });
+    }
+
+    updateScore();
+
+    if (mode === 1 ? survivors.length === 0 : survivors.length <= 1) {
+      finishRound("death", dead);
+    } else if (mode > 1 && matchMs <= 0) {
+      finishRound("time");
+    } else if (dead.length && mode > 1) {
+      toast(dead.map(tag).join(" & ") + " out!" + (credited.length ? " " + credited.map(function (c) { return tag(players[c]); }).join(" & ") + " +" + KILL_AWARD : ""));
+    } else if (!foods.length) {
+      finishRound("time");
+    }
+  }
+
+  /* ---------- drawing ---------- */
+
+  // smoothly interpolated position of each segment between the last two steps
+  function points(e, a) {
+    var pts = [], i, cur, from, dx, dy;
+    for (i = 0; i < e.snake.length; i++) {
+      cur = e.snake[i];
+      from = e.prev[i] || e.prev[e.prev.length - 1] || cur;
+      dx = wrapDelta(cur.x - from.x);
+      dy = wrapDelta(cur.y - from.y);
+      pts.push({ x: from.x + dx * a, y: from.y + dy * a });
+    }
+    return pts;
+  }
+
+  // run a draw function at a pixel spot, plus the wrapped copy if it crosses an edge
+  function atWrapped(px, py, fn) {
+    var W = GRID * CELL;
+    var x = Math.round(norm(px) * CELL), y = Math.round(norm(py) * CELL);
+    var xs = [x], ys = [y], i, j;
+    if (x + CELL > W) xs.push(x - W);
+    if (y + CELL > W) ys.push(y - W);
+    for (i = 0; i < xs.length; i++) for (j = 0; j < ys.length; j++) fn(xs[i], ys[j]);
+  }
+
+  // one shaded body segment (rounded for snakes, square for robots)
+  function block(x, y, pal, base, alt, square) {
+    ctx.fillStyle = pal.o;
+    if (square) {
+      ctx.fillRect(x, y, 12, 12);
+    } else {
+      ctx.fillRect(x + 1, y, 10, 1);
+      ctx.fillRect(x, y + 1, 12, 10);
+      ctx.fillRect(x + 1, y + 11, 10, 1);
+    }
+    ctx.fillStyle = alt ? pal.b2 : base;
+    ctx.fillRect(x + 1, y + 1, 10, 10);
+    ctx.fillStyle = pal.l;
+    ctx.fillRect(x + 2, y + 2, 5, 2);
+    ctx.fillStyle = pal.s;
+    ctx.fillRect(x + 2, y + 8, 8, 2);
+    if (square) {
+      ctx.fillStyle = pal.o;
+      ctx.fillRect(x + 9, y + 3, 1, 1);      // rivet
+      ctx.fillRect(x + 2, y + 6, 1, 1);
+    }
+  }
+
+  function drawHead(x, y, e, pal, now) {
+    var d = e.dir, s, ex, ey, robot = e.kind === "robot", glow;
+    var hp = pal;
+    if (!robot && e.boostMs > 0) hp = { o: "#e8f8ff", b: pal.b, b2: pal.b2, l: pal.l, s: pal.s, hb: pal.hb };
+    block(x, y, hp, pal.hb, false, robot);
+    glow = 0.3 + 0.12 * Math.sin(now / 180);
+    for (s = -1; s <= 1; s += 2) {
+      ex = 6 + d.x * 2 + (-d.y) * 3 * s;
+      ey = 6 + d.y * 2 + d.x * 3 * s;
+      if (robot) {
+        ctx.fillStyle = "#1b1226";
+        ctx.fillRect(x + ex - 2, y + ey - 2, 4, 4);
+        ctx.globalAlpha = glow;                       // a soft halo around the eyes
+        ctx.fillStyle = e.eye.hb;
+        ctx.fillRect(x + ex - 3, y + ey - 3, 6, 6);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = e.eye.hb;                     // eyes match the color of whoever summoned it
+        ctx.fillRect(x + ex - 1, y + ey - 1, 2, 2);
+        ctx.fillStyle = e.eye.l;
+        ctx.fillRect(x + ex - 1, y + ey - 1, 1, 1);
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x + ex - 1, y + ey - 1, 2, 2);
+        ctx.fillStyle = "#1b1226";
+        ctx.fillRect(x + ex - 1 + (d.x > 0 ? 1 : 0), y + ey - 1 + (d.y > 0 ? 1 : 0), 1, 1);
+      }
+    }
+    if (!robot && Math.floor(now / 330) % 3 === 0) {          // flicking tongue
+      ctx.fillStyle = "#e53935";
+      if (d.x) ctx.fillRect(d.x > 0 ? x + 12 : x - 2, y + 6, 2, 1);
+      else ctx.fillRect(x + 6, d.y > 0 ? y + 12 : y - 2, 1, 2);
+    }
+  }
+
+  function drawEntity(e, now) {
+    var a = entAlpha(e), pts = points(e, a), i, pal, last;
+    var robot = e.kind === "robot", icy = !robot && e.frozenMs > 0;
+    if (robot) pal = ROBOT_PAL;
+    else if (icy) pal = { o: e.pal.b, b: ICE.b, b2: ICE.b2, l: ICE.l, s: ICE.s, hb: ICE.hb };
+    else pal = e.pal;
+
+    for (i = pts.length - 1; i >= 1; i--) {
+      (function (idx) {
+        atWrapped(pts[idx].x, pts[idx].y, function (x, y) {
+          block(x, y, pal, pal.b, idx % 2 === 1, robot);
+          if (icy && (idx * 3 + Math.floor(now / 180)) % 5 === 0) {      // frost glints
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(x + 3 + (idx * 5) % 5, y + 4, 2, 1);
+            ctx.fillRect(x + 4 + (idx * 5) % 5, y + 3, 1, 3);
+          }
+        });
+      })(i);
+    }
+    atWrapped(pts[0].x, pts[0].y, function (x, y) { drawHead(x, y, e, pal, now); });
+
+    last = pts[pts.length - 1];
+    e.tx = (norm(last.x) + 0.5) * CELL;
+    e.ty = (norm(last.y) + 0.5) * CELL;
+  }
+
+  // food gets a white outline so it stands out on both light and dark squares
+  function drawFood(f, now, bob) {
+    var x = f.x * CELL, y = f.y * CELL, o = FOOD_OUTLINES[f.i], s = FOOD_SPRITES[f.i];
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    ctx.fillRect(x + 2, y + 11, 8, 1);
+    ctx.drawImage(o, x, y + 1 - bob);
+    ctx.drawImage(o, x + 2, y + 1 - bob);
+    ctx.drawImage(o, x + 1, y - bob);
+    ctx.drawImage(o, x + 1, y + 2 - bob);
+    ctx.drawImage(s, x + 1, y + 1 - bob);
+    if (Math.floor((now + f.x * 131 + f.y * 71) / 400) % 4 === 0) {      // little twinkle
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x + 10, y, 1, 1);
+      ctx.fillRect(x + 9, y + 1, 3, 1);
+      ctx.fillRect(x + 10, y + 2, 1, 1);
+    }
+  }
+
+  function powerFrame(type, now) {
+    var list = POWER_SPRITES[type], ms;
+    if (type === "wing") return list[WING_SEQ[Math.floor(now / 130) % WING_SEQ.length]];
+    ms = type === "fire" ? 110 : (type === "robot" ? 380 : 330);
+    return list[Math.floor(now / ms) % list.length];
+  }
+
+  // every item is animated: flapping, flickering, blinking, spinning or sparkling
+  function drawPowerup(u, now, bob) {
+    var x, y, cx, cy, arm, k, ang, r, sz, pulse, spr, tw;
+    if (u.ms <= 3000 && Math.floor(now / 140) % 2) return;      // blink before it vanishes
+    x = u.x * CELL;
+    y = u.y * CELL;
+    pulse = Math.floor(now / 240) % 2;
+    ctx.fillStyle = "rgba(27, 18, 38, 0.8)";
+    ctx.fillRect(x, y, CELL, CELL);
+    ctx.fillStyle = pulse ? "#ffffff" : u.color;                 // pulsing frame
+    ctx.fillRect(x, y, CELL, 1);
+    ctx.fillRect(x, y + CELL - 1, CELL, 1);
+    ctx.fillRect(x, y, 1, CELL);
+    ctx.fillRect(x + CELL - 1, y, 1, CELL);
+    ctx.fillStyle = u.color;
+    ctx.fillRect(x + 1, y + 1, 2, 1);
+    ctx.fillRect(x + 1, y + 1, 1, 2);
+    ctx.fillRect(x + CELL - 3, y + CELL - 2, 2, 1);
+    ctx.fillRect(x + CELL - 2, y + CELL - 3, 1, 2);
+    if (u.type === "portal") {                                  // an always-spinning spiral
+      cx = x + 6;
+      cy = y + 6;
+      for (arm = 0; arm < 2; arm++) {
+        ctx.fillStyle = arm ? "#5de0ff" : "#ff6bff";
+        for (k = 0; k < 9; k++) {
+          ang = arm * Math.PI + k * 0.6 + now / 220;
+          r = 0.6 + k * 0.55;
+          sz = k > 5 ? 2 : 1;
+          ctx.fillRect(Math.round(cx + Math.cos(ang) * r) - (sz - 1), Math.round(cy + Math.sin(ang) * r) - (sz - 1), sz, sz);
+        }
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(cx - 1, cy - 1, 2, 2);
+    } else if (u.type === "treat") {                            // bobbing with sparkles
+      spr = TREAT_SPRITES[u.i];
+      ctx.drawImage(spr, x + 1, y + 1 - bob);
+      tw = Math.floor(now / 200) % 4;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x + 2 + tw * 2, y + 2 + (tw % 2) * 6, 1, 1);
+      ctx.fillRect(x + 9 - tw * 2, y + 8 - (tw % 2) * 6, 1, 1);
+    } else {
+      ctx.drawImage(powerFrame(u.type, now), x + 1, y + 1 - (u.type === "wing" || u.type === "fire" ? 0 : bob));
+    }
+  }
+
+  function drawFires(now) {
+    var i, f, x, y, spr, blink, pal;
+    for (i = 0; i < fires.length; i++) {
+      f = fires[i];
+      blink = f.ms < 1500 && Math.floor(now / 90) % 2;         // about to burn out
+      if (blink) continue;
+      pal = PAL_LIST[f.owner];
+      x = f.x * CELL;
+      y = f.y * CELL;
+      ctx.fillStyle = pal.hb;                                  // glowing square so the danger is obvious
+      ctx.globalAlpha = 0.28 + 0.1 * Math.sin(now / 140 + i);
+      ctx.fillRect(x, y, CELL, CELL);
+      ctx.globalAlpha = 1;
+      spr = FIRE_SPRITES[f.owner][Math.floor(now / 110 + i) % 3];
+      ctx.drawImage(spr, x + 1, y);
+    }
+  }
+
+  // landing marks, then the fireballs themselves streaking down from the sky
+  function drawFireballs(now) {
+    var i, b, pal, x, y, prog, fy, k;
+    for (i = 0; i < fireballs.length; i++) {
+      b = fireballs[i];
+      pal = PAL_LIST[b.owner];
+      x = b.tx * CELL;
+      y = b.ty * CELL;
+      ctx.fillStyle = Math.floor(now / 100) % 2 ? "#ffffff" : pal.hb;     // blinking target brackets
+      ctx.fillRect(x, y, 3, 1); ctx.fillRect(x, y, 1, 3);
+      ctx.fillRect(x + 9, y, 3, 1); ctx.fillRect(x + 11, y, 1, 3);
+      ctx.fillRect(x, y + 11, 3, 1); ctx.fillRect(x, y + 9, 1, 3);
+      ctx.fillRect(x + 9, y + 11, 3, 1); ctx.fillRect(x + 11, y + 9, 1, 3);
+      if (b.delay <= 0) {
+        prog = b.t / FIRE_FALL_MS;
+        fy = y - (1 - prog * prog) * CELL * 10;
+        for (k = 1; k <= 3; k++) {                                         // streak behind the fireball
+          ctx.globalAlpha = 0.5 - k * 0.12;
+          ctx.fillStyle = pal.hb;
+          ctx.fillRect(x + 4, Math.round(fy) - k * 4, 3, 3);
+        }
+        ctx.globalAlpha = 1;
+        ctx.drawImage(FIRE_SPRITES[b.owner][Math.floor(now / 70) % 3], x + 1, Math.round(fy));
+      }
+    }
+  }
+
+  // corner brackets around every head during the controls intro
+  function drawIntroMarks(now) {
+    var i, p, x, y, on;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      on = Math.floor(now / 220) % 2;
+      ctx.fillStyle = on ? "#ffffff" : p.pal.hb;
+      x = p.snake[0].x * CELL - 2;
+      y = p.snake[0].y * CELL - 2;
+      ctx.fillRect(x, y, 4, 1); ctx.fillRect(x, y, 1, 4);
+      ctx.fillRect(x + 12, y, 4, 1); ctx.fillRect(x + 15, y, 1, 4);
+      ctx.fillRect(x, y + 15, 4, 1); ctx.fillRect(x, y + 12, 1, 4);
+      ctx.fillRect(x + 12, y + 15, 4, 1); ctx.fillRect(x + 15, y + 12, 1, 4);
+    }
+  }
+
+  function draw(now) {
+    var i, hide;
+    var bob = Math.floor(now / 280) % 2;
+
+    ctx.drawImage(bg, 0, 0);
+
+    drawFires(now);
+    for (i = 0; i < foods.length; i++) drawFood(foods[i], now, bob);
+    for (i = 0; i < pus.length; i++) drawPowerup(pus[i], now, bob);
+
+    for (i = 0; i < robots.length; i++) drawEntity(robots[i], now);
+    for (i = 0; i < players.length; i++) {
+      if (!players[i].alive) continue;
+      hide = holdMs > 0 && swapFx && swapFx.ents.indexOf(players[i]) >= 0 && Math.floor(now / 90) % 2 === 0;   // swapped snakes blink
+      if (!hide) drawEntity(players[i], now);
+    }
+    drawFireballs(now);
+    if (state === "intro") drawIntroMarks(now);
+  }
+
+  function zoomAt(t) {
+    var u;
+    if (t < 700) {
+      u = t / 700;
+      return 1 + 1.5 * (1 - Math.pow(1 - u, 3));
+    }
+    if (t < FINALE_MS) return 2.5 + 0.15 * (t - 700) / (FINALE_MS - 700);
+    if (t < FINALE_TOTAL) {
+      u = (t - FINALE_MS) / (FINALE_TOTAL - FINALE_MS);
+      return 2.65 - 1.65 * (1 - Math.pow(1 - u, 2));
+    }
+    return 1;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = lastFrame ? Math.min(now - lastFrame, 100) : 0;
+    lastFrame = now;
+    var i, p, ts = 1, t;
+
+    if (state === "intro") {
+      introMs -= dt;
+      if (introMs <= 0) beginRun("Game started");
+    } else if (state === "running") {
+      if (holdMs > 0) {
+        holdMs -= dt;                      // everything holds still while a portal swap plays
+        if (holdMs <= 0) { holdMs = 0; swapFx = null; }
+      } else {
+        acc += dt;
+        while (acc >= SUB_MS && state === "running" && holdMs <= 0) {
+          acc -= SUB_MS;
+          subtick();
+        }
+      }
+      // wing trail
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.alive && p.boostMs > 0 && p.tx !== undefined && Math.random() < 0.6) {
+          burst(p.tx, p.ty, 1, ["#ffffff", "#bfe9ff"], 30);
+        }
+      }
+    }
+
+    // slow-motion zoom on the final kill
+    if (finale) {
+      t = now - finale.start;
+      setZoom(zoomAt(t), finale.ox, finale.oy);
+      if (t < FINALE_MS) ts = 0.3;
+      if (t >= FINALE_TOTAL) { finale = null; setZoom(1, 50, 50); }
+    }
+
+    if (pending && now >= pending.at) {
+      showOverlay(pending.title, pending.text, pending.record, pending.glow);
+      if (mode === 1) { if (pending.record) Sound.win(); else Sound.lose(); }
+      else if (pending.winner >= 0) Sound.win();
+      else Sound.tie();
+      if (pending.winner !== null && pending.winner >= 0) { confetti(pending.winner); glowUntil = now + 4500; }
+      else if (pending.glow) glowUntil = now + 3000;
+      pending = null;
+    }
+
+    // twinkles around a winner
+    if (now < glowUntil && Math.random() < 0.6) {
+      twinkle(Math.random() * fxCanvas.width, Math.random() * fxCanvas.height, pick(["#ffffff", "#ffd54f", "#fff0a0"]));
+    }
+
+    updateParticles(dt / 1000 * ts);
+    draw(now);
+    drawParticles();
+  }
+
+  /* ---------- input ---------- */
+
+  var UP = { x: 0, y: -1 }, DOWN = { x: 0, y: 1 }, LEFT = { x: -1, y: 0 }, RIGHT = { x: 1, y: 0 };
+  // player index and direction for every steering key
+  var KEY_MAP = {
+    w: [0, UP], a: [0, LEFT], s: [0, DOWN], d: [0, RIGHT],
+    arrowup: [1, UP], arrowleft: [1, LEFT], arrowdown: [1, DOWN], arrowright: [1, RIGHT],
+    i: [2, UP], j: [2, LEFT], k: [2, DOWN], l: [2, RIGHT],
+    t: [3, UP], f: [3, LEFT], g: [3, DOWN], h: [3, RIGHT]
+  };
+
+  function turn(pi, nd) {
+    var p = players[pi];
+    if (!p || !p.alive || p.cpu || state !== "running") return;
+    var last = p.queue.length ? p.queue[p.queue.length - 1] : p.dir;
+    if (nd.x === -last.x && nd.y === -last.y) return;   // no instant reversals
+    if (nd.x === last.x && nd.y === last.y) return;
+    if (p.queue.length < MAX_QUEUED_TURNS) p.queue.push(nd);
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    Sound.unlock();
+    var k = e.key;
+    if (k === "Escape") { closeStats(); return; }
+    if (k === " " || k === "Spacebar") {
+      e.preventDefault();
+      if (!e.repeat) togglePause();
+      return;
+    }
+    var entry = KEY_MAP[k.toLowerCase()];
+    if (!entry) return;
+    var pi = entry[0];
+    if (mode === 1) {
+      if (pi > 1) return;       // in single player WASD and the arrows both steer
+      pi = 0;
+    } else if (pi >= mode) {
+      return;
+    }
+    e.preventDefault();
+    turn(pi, entry[1]);
+  });
+
+  function wire(btn, fn) {
+    btn.addEventListener("click", function () {
+      Sound.unlock();          // a click is the "user gesture" browsers require before audio may start
+      Sound.click();
+      fn();
+      btn.blur();     // keep Space for pause, not for re-clicking the button
+    });
+  }
+  wire(startBtn, start);
+  wire(pauseBtn, togglePause);
+  wire(menuBtn, toMenu);
+  modeBtns.forEach(function (b, i) { wire(b, function () { setMode(i + 1); }); });
+  typeBtns.forEach(function (b, i) { wire(b, function () { setCpu(i + 1); }); });
+  lvlBtns.forEach(function (b, i) { wire(b, function () { setLevel(i + 1); }); });
+  wire(puBtn, function () { setPowerups(!puOn); });
+  wire(soundBtn, function () { setSound(!soundOn); });
+  wire(statsBtn, function () { if (statsOpen) closeStats(); else openStats(); });
+
+  window.addEventListener("resize", fit);
+
+  var saved = loadSettings();
+  stats = loadStats();
+  high = stats.solo.best;
+  cpuLevel = saved.level;
+  saved.cpu.forEach(function (v, i) { cpuSlots[i] = v; });
+  mode = saved.mode;
+  setPowerups(saved.powerups);
+  setSound(saved.sound);
+  setMode(saved.mode);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
